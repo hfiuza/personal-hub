@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local work. Never commit the copy. On Cloudflare these are Secrets.
+ALLOWED_EMAIL=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_SERVICE_ACCOUNT=
+TODOIST_TOKEN=

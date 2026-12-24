@@ -1,0 +1,82 @@
+// The app's copy of your data. Changes show at once, wait in a queue, and are sent when there is a connection.
+import { anchorRepeat, isOpen, localDate, nextDue } from './core.js';
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the server still has everything */ } };
+export const uid = () => crypto.randomUUID().replaceAll('-', '');
+let base = load('hub-data'), queue = load('hub-queue') || [], sending = false, listeners = [], problem = () => {};
+export let S = null;
+export const net = { online: true, signedOut: false };
+export const waiting = () => queue.length;
+export const onChange = f => listeners.push(f), onProblem = f => { problem = f; };
+const tell = () => listeners.forEach(f => f());
+const today = () => localDate(S?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+function change(s, op) {
+  const set = (list, id, make, f) => { const x = s[list].find(x => x.id === id); x ? Object.assign(x, f) : s[list].push({ id, ...make(), ...f }); };
+  const now = Date.now(), [kind, what] = op.op.split('.');
+  if (what === 'restore' && kind !== 'conflict') { for (const [l, x] of op.back || []) if (!s[l].some(y => y.id === x.id)) s[l].push(x); return; }
+  if (kind === 'task') {
+    const t = s.tasks.find(t => t.id === op.task);
+    if (what === 'save' || what === 'uncomplete') {
+      const f = { ...op.set, updated_at: now };
+      if (t && f.project_id && f.project_id !== t.project_id) f.num = 0;
+      if (f.status) f.done_at = isOpen(f) ? 0 : t?.done_at || now;
+      set('tasks', op.task, () => ({ num: 0, project_id: 'inbox', parent_id: '', title: '', notes: '', status: 'todo', priority: 0, labels: [], section: '', due_date: '', due_time: '', deadline: '', duration: 0, repeat: null, repeat_text: '', remind_before: 0, sort: now, created_at: now, done_at: 0, comments: 0 }), f);
+      const x = s.tasks.find(t => t.id === op.task);
+      if (!x.due_date) { x.due_time = ''; x.repeat = null; } else x.repeat = anchorRepeat(x.repeat, x.due_date);
+      if ('repeat' in f) x.repeat_text = '';
+    } else if (!t) return;
+    else if (what === 'complete' && isOpen(t)) t.repeat ? Object.assign(t, { due_date: nextDue(t.repeat, t.due_date, op.today), status: t.status === 'doing' ? 'todo' : t.status }) : Object.assign(t, { status: 'done', done_at: now });
+    else if (what === 'delete') { const gone = new Set([t.id]); for (let n = 0; n !== gone.size;) { n = gone.size; s.tasks.forEach(x => gone.has(x.parent_id) && gone.add(x.id)); } s.tasks = s.tasks.filter(x => !gone.has(x.id)); }
+  } else if (kind === 'project') {
+    if (what === 'save') set('projects', op.project, () => ({ key: '…', summary: '', color: 0, status: 'active', target_date: '', initiative_id: '', kind: 'tasks', sort: now }), op.set);
+    if (what === 'delete') { s.projects = s.projects.filter(p => p.id !== op.project); s.tasks = s.tasks.filter(t => t.project_id !== op.project); }
+  } else if (kind === 'initiative') {
+    if (what === 'save') set('initiatives', op.initiative, () => ({ summary: '', color: 0, status: 'active', target_date: '', sort: now }), op.set);
+    if (what === 'delete') s.initiatives = s.initiatives.filter(p => p.id !== op.initiative);
+  } else if (kind === 'event') {
+    if (what === 'save') { set('events', op.event, () => ({ cal: op.cal, location: '', notes: '', series: '', guests: 0, locked: 0, link: '' }), { ...op.set, pending: 'update' }); }
+    if (what === 'delete') s.events = s.events.filter(e => e.id !== op.event || e.cal !== op.cal);
+  } else if (kind === 'conflict') s.conflicts = s.conflicts.filter(c => c.id !== op.conflict);
+  else if (kind === 'settings') s.tz = op.tz;
+  else if (kind === 'comment') { const t = s.tasks.find(t => t.id === op.task); if (t) t.comments += what === 'save' ? 1 : -1; }
+}
+function rebuild() { S = base && structuredClone(base); if (S) for (const op of queue) try { change(S, op); } catch (e) { console.error(e); } }
+rebuild();
+
+export function mutate(...ops) {
+  ops = ops.map(o => ({ id: uid(), ...o, ...(o.op === 'task.complete' ? { today: today() } : {}) }));
+  queue.push(...ops); save('hub-queue', queue); ops.forEach(op => change(S, op)); tell(); send();
+  return ops;
+}
+async function call(path, body) {
+  const r = await fetch('/api/' + path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.status === 401) { net.signedOut = true; tell(); throw Object.assign(new Error('Please sign in'), { known: true }); }
+  if (r.status === 204) return null;
+  const d = await r.json().catch(() => ({ error: 'The hub is not answering properly' }));
+  if (!r.ok) throw Object.assign(new Error(d.error), { known: true, retry: r.status >= 500 });
+  return d;
+}
+/** For things that need a connection right away. */
+export async function ask(path, body) { try { const d = await call(path, body); net.online = true; return d; } catch (e) { throw e.known ? e : new Error('You seem to be offline. Try again when connected.'); } }
+export async function send() {
+  if (sending) return; sending = true;
+  try {
+    while (queue.length) {
+      const some = queue.slice(0, 5), { results } = await call('ops', { ops: some.map(({ back, ...o }) => o) });
+      net.online = true;
+      queue = queue.slice(some.length); save('hub-queue', queue);
+      for (const r of results) if (r.error) problem(r.error);
+    }
+    await refresh(true);
+  } catch (e) { if (!e.known) net.online = false; tell(); } finally { sending = false; }
+}
+export async function refresh(force) {
+  try {
+    const d = await call('state' + (base && !force ? '?v=' + base.v : ''));
+    const was = net.online; net.online = true; net.signedOut = false;
+    if (d) { base = d; save('hub-data', base); rebuild(); tell(); } else if (!was) tell();
+    if (queue.length && !sending) send();
+  } catch (e) { if (!e.known && net.online) { net.online = false; tell(); } }
+}
+export function forget() { base = S = null; queue = []; try { localStorage.clear(); } catch {} }
