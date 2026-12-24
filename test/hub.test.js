@@ -109,10 +109,41 @@ test('Claude connector: approval, tools and undo', async () => {
   assert.ok((await call('search', { query: 'flight' })).events.length); await call('delete_event', { id: e.id }); assert.equal(g.events.get(e.id).status, 'cancelled');
   await call('save_project', { id: 'Lisbon trip', kind: 'knowledge' }); await call('update_tasks', { tasks: [{ id: 'LT-1', status: 'todo', due: '' }] }); assert.ok(!(await call('list_tasks', { limit: 200 })).tasks.some(x => x.id === 'LT-1')); assert.equal((await call('list_tasks', { project: 'Lisbon trip' })).tasks.length, 1);
 });
+test('pages: hierarchy, links, versions and undo', async () => {
+  await ops({ op: 'theme.save', theme: 'ha', set: { name: 'Trips' } }, { op: 'theme.save', theme: 'hb', set: { name: 'Friends' } }, { op: 'page.save', page: 'pa', by: 'phone', set: { title: 'Lisbon', theme_id: 'ha', body: '# Plan\nSee [[Ana]]', props: [['Status', 'Idea']], tags: ['city', 'city'] } });
+  await ops({ op: 'page.save', page: 'pb', set: { title: 'Museums', parent_id: 'pa', body: 'x' } }, { op: 'page.save', page: 'pc', set: { title: 'Ana', theme_id: 'hb' } });
+  const p = async x => (await state()).pages.find(y => y.id === x), body = async x => (await (await req('/api/bodies?at=0')).json()).find(y => y.id === x);
+  assert.deepEqual([(await p('pb')).theme_id, (await p('pa')).tags, (await p('pa')).excerpt], ['ha', ['city'], 'Plan See Ana']);
+  assert.ok((await ops({ op: 'page.save', page: 'pa', set: { parent_id: 'pb' } }))[0].error); await ops({ op: 'page.save', page: 'pa', set: { theme_id: 'hb' } }); assert.equal((await p('pb')).theme_id, 'hb');
+  await ops({ op: 'page.save', page: 'pc', set: { title: 'Ana Maria' } }); assert.equal((await body('pa')).body, '# Plan\nSee [[Ana Maria]]');
+  const rev = (await p('pa')).rev; await ops({ op: 'page.save', page: 'pa', by: 'phone', base: rev, set: { body: 'Phone text that is long enough' } }); await ops({ op: 'page.save', page: 'pa', by: 'laptop', base: rev, set: { body: 'Laptop text that is long enough' } });
+  const v = await (await req('/api/versions?page=pa')).json(); assert.equal(v[0].reason, 'edited in two places'); assert.equal((await (await req('/api/version?id=' + v[0].id)).json())[0].body, 'Phone text that is long enough');
+  await ops({ op: 'page.save', page: 'pa', fresh: true, set: { title: 'Import again', body: 'no' } }); assert.equal((await p('pa')).title, 'Lisbon');
+  await ops({ op: 'page.delete', page: 'pa' }); assert.ok(!await p('pb')); await ops({ op: 'page.restore', page: 'pa' }); assert.ok(await p('pb'));
+});
+test('Google Drive: connect, files, nightly backup, lost access', async () => {
+  assert.match((await (await fetch(base + '/api/upload?name=a.png', { method: 'POST', headers: { cookie, origin: base, 'content-type': 'image/png' }, body: 'x' })).json()).error, /Connect Google Drive/);
+  assert.equal((await fetch(base + '/auth/drive', { redirect: 'manual' })).headers.get('location'), base + '/');
+  const a = await req('/auth/drive'), u = new URL(a.headers.get('location')); assert.match(u.searchParams.get('scope'), /drive\.file$/); g.nonce = u.searchParams.get('nonce');
+  await fetch(`${base}/auth/callback?code=x&state=${u.searchParams.get('state')}`, { redirect: 'manual', headers: { cookie: cookie + '; ' + a.headers.get('set-cookie').split(';')[0] } }); assert.equal((await state()).drive, 'on');
+  const up = (type, name, data) => fetch(`${base}/api/upload?name=${name}&page=pa`, { method: 'POST', headers: { cookie, origin: base, 'content-type': type }, body: data }).then(r => r.json()), bytes = Buffer.from([1, 2, 3, 250]);
+  const f = await up('image/png', 'map.png', bytes); assert.ok(f.image); const r = await req(f.url); assert.deepEqual(Buffer.from(await r.arrayBuffer()), bytes); assert.equal(r.headers.get('content-type'), 'image/png');
+  const h = await up('text/html', 'x.html', '<script>'); assert.match((await req(h.url)).headers.get('content-disposition'), /^attachment/); assert.equal((await fetch(base + f.url)).status, 401); assert.equal((await req('/api/file/other')).status, 400);
+  let b = await (await post('backup', { start: true })).json(); for (let i = 0; i < 30 && !b.done; i++) b = await (await post('backup', {})).json(); assert.ok(b.done);
+  const files = [...g.drive.values()].filter(x => x.parents?.[0] === b.folder), names = files.map(x => x.name); for (const n of ['tasks-1.json', 'pages-1.json', 'themes-1.json']) assert.ok(names.includes(n), n); assert.ok(JSON.parse(files.find(x => x.name === 'pages-1.json').data).some(x => x.title === 'Lisbon')); assert.ok(!files.some(x => /channel_token|refresh/.test(x.data)));
+  g.revoked = true; assert.equal((await (await post('backup', { start: true })).json()).done ?? false, false); g.revoked = false;
+});
 test('reminders fire once, and the clock job runs', async () => {
   const s = await state(), p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: s.tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(Date.now()).map(x => [x.type, x.value]));
   await ops({ op: 'task.save', task: 'rem1', set: { title: 'Take the cake out', due_date: `${p.year}-${p.month}-${p.day}`, due_time: `${p.hour}:${p.minute}` } });
   assert.ok((await fetch(base + '/cdn-cgi/handler/scheduled')).ok); assert.deepEqual((await (await req('/api/push/due')).json()).map(x => x.title), ['Take the cake out']);
   await ops({ op: 'task.complete', task: 'rem1' }); assert.equal((await (await req('/api/push/due')).json()).length, 0);
+});
+test('Claude: pages', async () => {
+  const { all } = await import('./mcp-client.js'); const call = await all(base, cookie);
+  const { saved: p } = await call('save_page', { title: 'Porto weekend', theme: 'Viagens', body: '# Plan\n\nDay one\n\nDay two', fields: { Status: 'Done' } }); assert.equal(p.theme, 'Viagens'); assert.equal((await call('get_page', { id: 'porto weekend' })).body, '# Plan\nDay one\nDay two');
+  await call('save_page', { id: p.id, find: 'Day two', replace_with: 'Day 2: $& Beach', append: '- Pastries', fields: { Status: '', With: 'Ana' } }); const q = await call('get_page', { id: p.id }); assert.equal(q.body, '# Plan\nDay one\nDay 2: $& Beach\n- Pastries'); assert.deepEqual(q.fields, { With: 'Ana' });
+  assert.match((await call('save_page', { id: p.id, find: 'nope', replace_with: 'x' })).error, /not in the page/); assert.ok((await call('search', { query: 'pastries' })).pages.length); assert.ok((await call('list_pages', { theme: 'viagens' })).pages.length);
+  const d = await call('delete_page', { id: p.id }); assert.ok((await call('get_page', { id: p.id })).error); await call('restore', { token: d.undo_token }); assert.ok((await call('get_page', { id: p.id })).body);
 });
 test('signing out ends the session', async () => { assert.equal((await post('logout', {})).status, 204); assert.equal((await req('/api/state')).status, 401); });

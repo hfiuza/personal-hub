@@ -1,6 +1,7 @@
 // Every change to tasks, projects, comments and events goes through applyOp,
 // whether it comes from the app or from Claude. Each op carries a unique id, so a retry is harmless.
 import { anchorRepeat, isDate, isTime, isOpen, KIND, localDate, makeKey, nextDue, PRIORITY, PROJECT_STATUS, STATUS, zonedToUtc } from '../public/core.js';
+import { plain } from '../public/md.js';
 import { all, bump, kvSet, newId, one, run, timezone, UserError } from './db.js';
 
 const bad = m => { throw new UserError(m); };
@@ -19,6 +20,10 @@ const TASK = {
 const PROJECT = { name: required(120), key: v => text(6)(v).toUpperCase().replace(/[^A-Z0-9]/g, '') || bad('A project key needs letters'), summary: text(20000), color: int(0, 7), status: pick(PROJECT_STATUS), target_date: date, initiative_id: text(64), kind: pick(KIND), sort: v => +v || 0 };
 const { key: _k, initiative_id: _i, kind: _d, ...INITIATIVE } = PROJECT;
 const EVENT = { title: required(1000), location: text(1000), notes: text(8000) };
+const strings = (n, len) => v => JSON.stringify([...new Set((Array.isArray(v) ? v : []).map(x => String(x).trim().slice(0, len)).filter(Boolean))].slice(0, n));
+const PAGE = { title: required(300), body: v => { const s = String(v ?? ''); return s.length > 9e5 ? bad('That page is too long: split it into subpages') : s; }, theme_id: text(64), parent_id: text(64), project_id: text(64), tags: strings(30, 60), props: v => JSON.stringify((Array.isArray(v) ? v : []).filter(x => Array.isArray(x) && String(x[0] ?? '').trim()).map(x => [String(x[0]).trim().slice(0, 80), String(x[1] ?? '').slice(0, 2000)]).slice(0, 40)), pinned: int(0, 1), sort: v => +v || 0 };
+const THEME = { name: required(80), color: int(0, 7), icon: text(20), sort: v => +v || 0 };
+const TREE = `WITH RECURSIVE x(id) AS (SELECT ?1 UNION SELECT p.id FROM pages p JOIN x ON p.parent_id=x.id)`;
 const clean = (shape, set) => Object.fromEntries(Object.entries(set || {}).filter(([k]) => shape[k]).map(([k, v]) => [k, shape[k](v)]));
 const update = (env, table, id, f) => env.DB.prepare(`UPDATE ${table} SET ${Object.keys(f).map(k => k + '=?').join()} WHERE id=?`).bind(...Object.values(f), id);
 const insert = (env, table, f) => env.DB.prepare(`INSERT INTO ${table}(${Object.keys(f).join()}) VALUES(${Object.keys(f).map(() => '?').join()})`).bind(...Object.values(f));
@@ -86,6 +91,46 @@ const OPS = {
   async 'initiative.restore'(env, op) { await run(env, 'UPDATE initiatives SET deleted_at=0 WHERE id=?', op.initiative); },
   async 'comment.save'(env, op, now) { const body = text(20000)(op.body).trim() || bad('Write something first'); await run(env, `INSERT INTO comments(id,task_id,body,created_at) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET body=?3`, op.comment, op.task, body, now); await run(env, 'UPDATE tasks SET updated_at=? WHERE id=?', now, op.task); },
   async 'comment.delete'(env, op) { await run(env, 'DELETE FROM comments WHERE id=?', op.comment); },
+  async 'theme.save'(env, op, now) {
+    const old = await one(env, 'SELECT id FROM themes WHERE id=?', op.theme), f = clean(THEME, op.set);
+    if (!old && !f.name) bad('A new theme needs a name');
+    if (old && !Object.keys(f).length) return;
+    await (old ? update(env, 'themes', op.theme, f) : insert(env, 'themes', { sort: now, ...f, id: op.theme })).run();
+  },
+  async 'theme.delete'(env, op, now) { await run(env, 'UPDATE themes SET deleted_at=? WHERE id=?', now, op.theme); },
+  async 'theme.restore'(env, op) { await run(env, 'UPDATE themes SET deleted_at=0 WHERE id=?', op.theme); },
+  // `base` is the revision the edit started from, `by` the device. An overwritten text is always kept in page_versions.
+  async 'page.save'(env, op, now) {
+    const old = await one(env, 'SELECT * FROM pages WHERE id=?', op.page), f = clean(PAGE, op.set);
+    if (old && op.fresh) return; // an import never overwrites
+    if (!old && !f.title) bad('A new page needs a title');
+    if (old?.deleted_at) bad('That page was deleted');
+    if (f.theme_id && !await one(env, 'SELECT 1 x FROM themes WHERE id=? AND deleted_at=0', f.theme_id)) bad('That theme does not exist');
+    if (f.parent_id) {
+      const p = await one(env, 'SELECT theme_id FROM pages WHERE id=? AND deleted_at=0', f.parent_id) || bad('The parent page does not exist');
+      if (old && await one(env, TREE + ' SELECT 1 y FROM x WHERE id=?2', op.page, f.parent_id)) bad('A page cannot be inside itself');
+      f.theme_id = p.theme_id;
+    }
+    f.updated_at = now;
+    const text = 'body' in f && f.body !== old?.body, rename = old && f.title && f.title !== old.title;
+    if (text || !old) { f.excerpt = plain(String(f.body ?? '').slice(0, 1500)).slice(0, 160); f.body_at = now; f.rev = (old?.rev || 0) + 1; f.by = String(op.by || '').slice(0, 40); }
+    if (!old) { await insert(env, 'pages', { sort: now, created_at: now, ...f, id: op.page }).run(); return; }
+    if (text && old.body) {
+      const clash = op.base != null && op.base < old.rev && old.by !== f.by, last = clash ? null : await one(env, 'SELECT MAX(at) at FROM page_versions WHERE page_id=?', op.page);
+      if (clash || (last.at || 0) < now - 6e5 || f.body.length < old.body.length / 2) {
+        await insert(env, 'page_versions', { id: newId(), page_id: op.page, title: old.title, body: old.body, reason: clash ? 'edited in two places' : '', at: now }).run();
+        await run(env, 'DELETE FROM page_versions WHERE page_id=?1 AND id NOT IN (SELECT id FROM page_versions WHERE page_id=?1 ORDER BY at DESC LIMIT 40)', op.page);
+      }
+    }
+    await update(env, 'pages', op.page, f).run();
+    if ('theme_id' in f && f.theme_id !== old.theme_id) await run(env, TREE + ' UPDATE pages SET theme_id=?2, updated_at=?3 WHERE id IN (SELECT id FROM x)', op.page, f.theme_id, now);
+    if (rename) { // links in other pages follow the new title
+      const alone = !await one(env, 'SELECT 1 x FROM pages WHERE title=? AND id<>? AND deleted_at=0', old.title, op.page);
+      for (const [a, b] of [[`[[${old.title}|${op.page}]]`, `[[${f.title}|${op.page}]]`], ...(alone ? [[`[[${old.title}]]`, `[[${f.title}]]`]] : [])]) await run(env, 'UPDATE pages SET body=replace(body,?1,?2), rev=rev+1, body_at=?3 WHERE instr(body,?1)>0', a, b, now);
+    }
+  },
+  async 'page.delete'(env, op, now) { await run(env, TREE + ' UPDATE pages SET deleted_at=?2 WHERE deleted_at=0 AND id IN (SELECT id FROM x)', op.page, now); },
+  async 'page.restore'(env, op, now) { await run(env, 'UPDATE pages SET deleted_at=0, body_at=?2 WHERE deleted_at>0 AND deleted_at=(SELECT deleted_at FROM pages WHERE id=?1)', op.page, now); },
   async 'event.save'(env, op, now) {
     const old = await one(env, 'SELECT * FROM events WHERE cal=? AND id=?', op.cal, op.event), f = clean(EVENT, op.set), s = op.set || {};
     if (old?.locked) bad('Only the organiser can change this event');

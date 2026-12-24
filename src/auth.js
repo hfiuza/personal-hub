@@ -1,5 +1,6 @@
 // Sign in with Google. Exactly one address is let in: the ALLOWED_EMAIL secret.
 import { one, run } from './db.js';
+import { saveGrant } from './drive.js';
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const random = (n = 32) => b64(crypto.getRandomValues(new Uint8Array(n)));
 export const sha = async s => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -16,12 +17,13 @@ export async function signedIn(req, env) {
 /** Only the hub's own pages may change data. */
 export const sameOrigin = req => req.headers.get('origin') === new URL(req.url).origin;
 
-export async function login(req, env) {
+/** `drive` asks for one extra permission: files the hub creates in Google Drive. */
+export async function login(req, env, drive) {
   const url = new URL(req.url), missing = ['ALLOWED_EMAIL', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'].filter(k => !env[k]);
   if (missing.length) return page(`Setup isn't finished. Add these secrets in Cloudflare: ${missing.join(', ')}.`, 503);
   const next = url.searchParams.get('next') || '/', state = random(), nonce = random(), verifier = random(48);
-  const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: url.origin + '/auth/callback', response_type: 'code', scope: 'openid email', state, nonce, code_challenge: await sha(verifier), code_challenge_method: 'S256', prompt: 'select_account' });
-  return new Response(null, { status: 302, headers: { location: `${googleOAuth(env).auth}?${q}`, 'set-cookie': set('__Host-login', b64(new TextEncoder().encode(JSON.stringify({ state, nonce, verifier, next: /^\/(authorize\?|$)/.test(next) ? next : '/' }))), 600), 'cache-control': 'no-store' } });
+  const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: url.origin + '/auth/callback', response_type: 'code', scope: 'openid email' + (drive ? ' https://www.googleapis.com/auth/drive.file' : ''), state, nonce, code_challenge: await sha(verifier), code_challenge_method: 'S256', ...(drive ? { prompt: 'consent', access_type: 'offline', login_hint: env.ALLOWED_EMAIL } : { prompt: 'select_account' }) });
+  return new Response(null, { status: 302, headers: { location: `${googleOAuth(env).auth}?${q}`, 'set-cookie': set('__Host-login', b64(new TextEncoder().encode(JSON.stringify({ state, nonce, verifier, drive: !!drive, next: /^\/(authorize\?|$)/.test(next) ? next : '/' }))), 600), 'cache-control': 'no-store' } });
 }
 export async function callback(req, env) {
   const url = new URL(req.url);
@@ -30,9 +32,15 @@ export async function callback(req, env) {
   const r = await fetch(googleOAuth(env).token, { method: 'POST', body: new URLSearchParams({ code: url.searchParams.get('code'), client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: url.origin + '/auth/callback', grant_type: 'authorization_code', code_verifier: c.verifier }) });
   if (!r.ok) { console.error('google token', r.status); return page('Google did not accept the sign-in. Check the client ID, secret and redirect address.', 502); }
   // The token comes straight from Google over TLS, so its claims can be read without checking the signature (OpenID Connect Core 3.1.3.7).
-  let id; try { id = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob((await r.json()).id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)))); } catch { return page('Google sent an answer the hub could not read.', 502); }
+  let id, tok; try { tok = await r.json(); id = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(tok.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)))); } catch { return page('Google sent an answer the hub could not read.', 502); }
   const ok = ['https://accounts.google.com', 'accounts.google.com'].includes(id.iss) && id.aud === env.GOOGLE_CLIENT_ID && id.nonce === c.nonce && id.exp * 1000 > Date.now() && id.email_verified === true && id.email.toLowerCase() === env.ALLOWED_EMAIL.trim().toLowerCase();
   if (!ok) return page('This hub is private, and that Google account is not its owner.', 403);
+  if (c.drive) {
+    if (!await signedIn(req, env)) return page('Please sign in to the hub first.', 401);
+    if (!/drive\.file/.test(tok.scope || '') || !tok.refresh_token) return page('Google Drive was not connected, because the Drive permission was not ticked. Go back to Settings and try again.', 400);
+    await saveGrant(env, tok.refresh_token);
+    return new Response(null, { status: 302, headers: { location: '/#settings', 'set-cookie': set('__Host-login', '', 0) } });
+  }
   const token = random();
   await run(env, 'INSERT INTO sessions VALUES(?,?)', await sha(token), Date.now() + DAYS60 * 1000);
   const h = new Headers({ location: c.next, 'cache-control': 'no-store' });

@@ -36,7 +36,18 @@ Open the hub and sign in.
 3. Compare the counts, look for "Check repeat", and tick your knowledge projects.
 4. When you're happy, delete the `TODOIST_TOKEN` secret.
 
-## 5. Phone, reminders and Claude
+## 5. Google Drive, for images and nightly backups
+1. In your Google Cloud project, enable the **Google Drive API**.
+2. In **Google Auth Platform → Audience**, click **Publish app**. While an app is in "Testing", Google ends its Drive access every 7 days. The hub still lets in only `ALLOWED_EMAIL`.
+3. In the hub, **Settings → Connect Google Drive**, and tick the Drive permission. The hub can only see files it creates itself.
+
+Backups are readable JSON files in **Personal hub → Backups**, one folder per night, kept for 30 days (the first of each month is kept for good).
+
+## 6. Notion, once
+1. In Notion: **Settings → General → Export all workspace content**, as **Markdown & CSV**, with subpages and folders for subpages.
+2. In the hub, connect Drive first if you want images, then **Settings → Import from Notion** and choose the .zip as it is.
+
+## 7. Phone, reminders and Claude
 - **Android:** open the hub in Chrome, then menu → **Add to home screen → Install**. In the hub, **Settings → Reminders → Turn on**.
 - **Claude:** add a custom connector with your hub's address followed by `/mcp`, and approve it on the page that opens.
 - **Claude Code:** `claude mcp add --transport http hub https://YOUR-ADDRESS/mcp`, then `/mcp` to sign in.

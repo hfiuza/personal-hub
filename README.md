@@ -4,6 +4,8 @@ A private home for tasks, projects and Google Calendar. One person, one login, n
 
 - **Initiatives → projects → tasks**, with IDs (`HOME-12`), statuses, priorities, subtasks, labels, comments, repeats, list and board views, a command menu (Ctrl K) and keyboard shortcuts (`?`)
 - **Knowledge projects** for notes that aren't work to do
+- **Pages** grouped in themes, with subpages, fields, tags, tables, images, templates, links between pages and earlier versions
+- **Google Drive** for images and a nightly backup, and a one-time **Notion import**
 - **Quick add:** `Pay rent every 5th 18:00 #home p1`, in English or Portuguese
 - **Google Calendar, both ways**, with every overwritten version kept so it can be restored
 - **Todoist import**, safe to repeat
@@ -23,6 +25,9 @@ This repository holds code only. Tasks, events and comments live in the owner's 
 | App, offline copy and queue, notifications | `public/app.js`, `public/store.js`, `public/sw.js` |
 | Routing, connector approval | `src/index.js` |
 | Every change to data | `src/ops.js` |
+| Pages: library and editor, text format | `public/pages.js`, `public/md.js` |
+| Notion import (runs in the browser) | `public/notion.js` |
+| Drive files and backup | `src/drive.js` |
 | Calendar sync | `src/calendar.js` |
 | Claude connector | `src/mcp.js` |
 | Todoist import, reminders, sign-in, schema | `src/todoist.js`, `src/push.js`, `src/auth.js`, `src/db.js` |
@@ -33,5 +38,7 @@ This repository holds code only. Tasks, events and comments live in the owner's 
 - Guests are invited in Google Calendar, because the robot account isn't allowed to.
 - Moving a whole repeating event to another weekday is done in Google Calendar. Its time, title and place can be changed here.
 - Events are shown from about a month back to 13 months ahead.
+
+What may come next: [docs/BACKLOG.md](docs/BACKLOG.md).
 
 MIT licence.

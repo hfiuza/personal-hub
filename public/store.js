@@ -1,4 +1,5 @@
 // The app's copy of your data. Changes show at once, wait in a queue, and are sent when there is a connection.
+import { plain } from './md.js';
 import { anchorRepeat, isOpen, localDate, nextDue } from './core.js';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the server still has everything */ } };
@@ -10,6 +11,29 @@ export const waiting = () => queue.length;
 export const onChange = f => listeners.push(f), onProblem = f => { problem = f; };
 const tell = () => listeners.forEach(f => f());
 const today = () => localDate(S?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+/* ---- page texts: too big for localStorage, so they live in IndexedDB and in memory ---- */
+export const bodies = new Map();
+export const device = load('hub-device') || uid(); save('hub-device', device);
+const db = new Promise(ok => { try { const r = indexedDB.open('hub', 1); r.onupgradeneeded = () => r.result.createObjectStore('bodies', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
+const table = async mode => (await db)?.transaction('bodies', mode).objectStore('bodies');
+const keepBody = async b => { bodies.set(b.id, b); try { (await table('readwrite'))?.put(b); } catch {} };
+let cursor = { at: 0, id: '' }, pulling = false;
+const loaded = (async () => { const t = await table('readonly'); if (!t) return; await new Promise(ok => { const r = t.getAll(); r.onsuccess = () => { for (const b of r.result) { if (!bodies.has(b.id)) bodies.set(b.id, b); if (b.body_at > cursor.at || (b.body_at === cursor.at && b.id > cursor.id)) cursor = { at: b.body_at, id: b.id }; } ok(); }; r.onerror = ok; }); tell(); })();
+const unsent = id => queue.some(o => o.op === 'page.save' && o.page === id && 'body' in o.set);
+export async function pullBodies() {
+  await loaded; if (pulling || !base?.pages) return; pulling = true;
+  try {
+    const have = new Set(base.pages.map(p => p.id)); for (const id of [...bodies.keys()]) if (!have.has(id) && !unsent(id)) { bodies.delete(id); try { (await table('readwrite'))?.delete(id); } catch {} }
+    const behind = () => base.pages.some(p => !bodies.has(p.id) || (bodies.get(p.id).rev < p.rev && !unsent(p.id)));
+    if (base.pages.some(p => !bodies.has(p.id) && p.body_at <= cursor.at)) cursor = { at: 0, id: '' };
+    for (let n = 0; n < 500 && behind(); n++) {
+      const got = await call(`bodies?at=${cursor.at}&id=${encodeURIComponent(cursor.id)}`); if (!got.length) break;
+      for (const b of got) { if (!unsent(b.id)) await keepBody(b); cursor = { at: b.body_at, id: b.id }; }
+      tell();
+    }
+  } catch { /* offline: next refresh tries again */ } finally { pulling = false; }
+}
 
 function change(s, op) {
   const set = (list, id, make, f) => { const x = s[list].find(x => x.id === id); x ? Object.assign(x, f) : s[list].push({ id, ...make(), ...f }); };
@@ -34,6 +58,18 @@ function change(s, op) {
   } else if (kind === 'initiative') {
     if (what === 'save') set('initiatives', op.initiative, () => ({ summary: '', color: 0, status: 'active', target_date: '', sort: now }), op.set);
     if (what === 'delete') s.initiatives = s.initiatives.filter(p => p.id !== op.initiative);
+  } else if (kind === 'theme') {
+    if (what === 'save') set('themes', op.theme, () => ({ color: 0, icon: 'folder', sort: now }), op.set);
+    if (what === 'delete') s.themes = s.themes.filter(t => t.id !== op.theme);
+  } else if (kind === 'page') {
+    if (what === 'save') {
+      const { body, ...f } = op.set, old = s.pages.find(p => p.id === op.page); if (old && op.fresh) return;
+      if (body !== undefined) f.excerpt = plain(body.slice(0, 1500)).slice(0, 160);
+      if (f.parent_id) f.theme_id = s.pages.find(p => p.id === f.parent_id)?.theme_id ?? '';
+      set('pages', op.page, () => ({ theme_id: '', parent_id: '', project_id: '', title: '', excerpt: '', tags: [], props: [], pinned: 0, sort: now, rev: 0, body_at: 0, created_at: now }), { ...f, updated_at: now });
+      if ('theme_id' in f) for (const x of family(s, op.page)) x.theme_id = f.theme_id;
+    }
+    if (what === 'delete') { const gone = new Set(family(s, op.page).map(p => p.id)); s.pages = s.pages.filter(p => !gone.has(p.id)); }
   } else if (kind === 'event') {
     if (what === 'save') { set('events', op.event, () => ({ cal: op.cal, location: '', notes: '', series: '', guests: 0, locked: 0, link: '' }), { ...op.set, pending: 'update' }); }
     if (what === 'delete') s.events = s.events.filter(e => e.id !== op.event || e.cal !== op.cal);
@@ -41,11 +77,21 @@ function change(s, op) {
   else if (kind === 'settings') s.tz = op.tz;
   else if (kind === 'comment') { const t = s.tasks.find(t => t.id === op.task); if (t) t.comments += what === 'save' ? 1 : -1; }
 }
-function rebuild() { S = base && structuredClone(base); if (S) for (const op of queue) try { change(S, op); } catch (e) { console.error(e); } }
+export function family(s, id) { const ids = new Set([id]); for (let n = 0; n !== ids.size;) { n = ids.size; s.pages.forEach(p => ids.has(p.parent_id) && ids.add(p.id)); } return s.pages.filter(p => ids.has(p.id)); }
+function rebuild() { S = base && structuredClone(base); if (S) { S.themes ||= []; S.pages ||= []; } if (S) for (const op of queue) try { change(S, op); } catch (e) { console.error(e); } }
 rebuild();
 
 export function mutate(...ops) {
   ops = ops.map(o => ({ id: uid(), ...o, ...(o.op === 'task.complete' ? { today: today() } : {}) }));
+  for (const op of ops) if (op.op === 'page.save') {
+    op.by = device; const b = bodies.get(op.page);
+    if ('body' in op.set) {
+      if (!('base' in op) && b) op.base = b.rev;
+      keepBody({ id: op.page, rev: b?.rev || 0, body_at: b?.body_at || 0, body: op.set.body });
+      // While waiting to be sent, only the newest text of a page matters.
+      const last = queue.at(-1); if (!sending && last?.op === op.op && last.page === op.page && Object.keys(last.set).join() === 'body' && Object.keys(op.set).join() === 'body') { op.base = last.base; queue.pop(); }
+    }
+  }
   queue.push(...ops); save('hub-queue', queue); ops.forEach(op => change(S, op)); tell(); send();
   return ops;
 }
@@ -76,7 +122,12 @@ export async function refresh(force) {
     const d = await call('state' + (base && !force ? '?v=' + base.v : ''));
     const was = net.online; net.online = true; net.signedOut = false;
     if (d) { base = d; save('hub-data', base); rebuild(); tell(); } else if (!was) tell();
+    pullBodies();
     if (queue.length && !sending) send();
   } catch (e) { if (!e.known && net.online) { net.online = false; tell(); } }
 }
-export function forget() { base = S = null; queue = []; try { localStorage.clear(); } catch {} }
+export async function forget() { base = S = null; queue = []; bodies.clear(); try { localStorage.clear(); (await table('readwrite'))?.clear(); } catch {} }
+export async function upload(file, name = file.name, page = '') {
+  let r; try { r = await fetch(`/api/upload?name=${encodeURIComponent(name || 'image')}&page=${encodeURIComponent(page)}`, { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file }); } catch { throw new Error('Uploading needs a connection'); }
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'The upload failed'); return d;
+}

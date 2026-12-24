@@ -18,6 +18,13 @@ const STEPS = [[
   `CREATE TABLE push_subs(endpoint TEXT PRIMARY KEY, created_at INTEGER NOT NULL)`,
   `CREATE TABLE op_log(id TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
   `INSERT INTO projects(id,key,name,sort) VALUES('inbox','IN','Inbox',-1)`,
+], [
+  `CREATE TABLE themes(id TEXT PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL DEFAULT 0, icon TEXT NOT NULL DEFAULT 'folder', sort REAL NOT NULL DEFAULT 0, deleted_at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE pages(id TEXT PRIMARY KEY, theme_id TEXT NOT NULL DEFAULT '', parent_id TEXT NOT NULL DEFAULT '', project_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', excerpt TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]', props TEXT NOT NULL DEFAULT '[]', pinned INTEGER NOT NULL DEFAULT 0, sort REAL NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 1, by TEXT NOT NULL DEFAULT '', body_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX pages_body ON pages(body_at,id)`,
+  `CREATE TABLE page_versions(id TEXT PRIMARY KEY, page_id TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`,
+  `CREATE INDEX versions_page ON page_versions(page_id,at)`,
+  `CREATE TABLE files(id TEXT PRIMARY KEY, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, page_id TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
 ]];
 let ready = false;
 export async function migrate(env) {

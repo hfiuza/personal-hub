@@ -117,3 +117,4 @@ export function makeKey(name, taken = []) {
   for (let i = 2, b = k; taken.includes(k); i++) k = b.slice(0, 4) + i;
   return k;
 }
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
