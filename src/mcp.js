@@ -130,11 +130,11 @@ const RUN = {
     const where = a.parent ? { parent_id: (await findPage(env, a.parent)).id } : a.project ? { project_id: (await findProject(env, a.project)).id } : { initiative_id: (await findInitiative(env, a.initiative || bad('Say which initiative, project or page'))).id }, ts = [];
     for (const id of cap(a.ids, 4)) { const t = await findTask(env, id); if (t.due_date) bad(`${id} has a due date: keep it as a task, or clear the date first`); ts.push(t); }
     const ids = JSON.stringify(ts.map(t => t.id)), kids = await all(env, 'SELECT id,parent_id,title,notes,status,due_date FROM tasks WHERE deleted_at=0 AND parent_id IN (SELECT value FROM json_each(?)) ORDER BY sort', ids), notes = await all(env, 'SELECT * FROM comments WHERE task_id IN (SELECT value FROM json_each(?)) ORDER BY created_at', JSON.stringify([...ts, ...kids].map(t => t.id)));
-    if (kids.some(k => k.due_date)) bad('A subtask has a due date: move it out first');
+    if (kids.some(k => k.due_date && !['done', 'canceled'].includes(k.status))) bad('An open subtask has a due date: move it out first');
     if (kids.length && await one(env, 'SELECT 1 x FROM tasks WHERE deleted_at=0 AND parent_id IN (SELECT value FROM json_each(?))', JSON.stringify(kids.map(k => k.id)))) bad('These items have several levels of subtasks: move the inner ones first');
     const made = [], ops = [], said = t => notes.filter(c => c.task_id === t.id).map(c => `- ${new Date(c.created_at).toISOString().slice(0, 10)}: ${c.body.replace(/\s*\n\s*/g, ' ')}${c.file_url ? ` [${c.file_name || 'Attachment'}](${c.file_url})` : ''}`);
     for (const t of ts) {
-      const c = said(t), body = [t.notes, ...kids.filter(k => k.parent_id === t.id).flatMap(k => [`- ${k.status === 'done' ? '[x] ' : ''}${k.title}`, ...k.notes.split('\n').filter(l => l.trim()).map(l => '    ' + l), ...said(k).map(l => '    ' + l)]), ...(c.length ? ['## Comments', ...c] : [])].filter(Boolean).join('\n'), id = newId();
+      const c = said(t), body = [t.notes, ...kids.filter(k => k.parent_id === t.id).flatMap(k => [`- ${k.status === 'done' ? '[x] ' : ''}${k.title}${k.due_date ? ` (${k.due_date})` : ''}`, ...k.notes.split('\n').filter(l => l.trim()).map(l => '    ' + l), ...said(k).map(l => '    ' + l)]), ...(c.length ? ['## Comments', ...c] : [])].filter(Boolean).join('\n'), id = newId();
       made.push(id); ops.push({ op: 'page.save', page: id, by: 'claude', set: { title: t.title.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[[\]|]/g, ' ').trim() || 'Untitled', body: tidy(/\]\(https?:/.test(t.title) ? t.title + '\n' + body : body), tags: JSON.parse(t.labels), ...where } });
     }
     const wrong = await apply(env, ops); if (wrong.length) bad(wrong.join('; ')); // nothing is deleted unless every page was saved
