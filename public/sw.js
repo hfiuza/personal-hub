@@ -1,7 +1,11 @@
 // Keeps the app opening offline and shows task reminders. Your data is kept by the app itself, not here.
-const CACHE = 'hub-6', SHELL = ['/', '/app.css', '/app.js', '/store.js', '/core.js', '/md.js', '/pages.js', '/side.js', '/map.js', '/notion.js', '/manifest.webmanifest', '/icon-192.png', '/font.woff2', '/font-ext.woff2', '/font-italic.woff2', '/font-title.woff2'];
+const CACHE = 'hub-7', SHELL = ['/', '/app.css', '/app.js', '/store.js', '/core.js', '/md.js', '/pages.js', '/side.js', '/map.js', '/notion.js', '/manifest.webmanifest', '/icon-192.png', '/font.woff2', '/font-ext.woff2', '/font-italic.woff2', '/font-title.woff2'];
 addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => skipWaiting())));
-addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => clients.claim())));
+addEventListener('activate', e => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter(x => x !== CACHE); await Promise.all(old.map(x => caches.delete(x))); await clients.claim();
+  // Versions up to 6 could not refresh themselves, so do it for them once. Not awaited: the page can only load after this ends.
+  if (old.some(x => /^hub-[1-6]$/.test(x))) clients.matchAll({ type: 'window' }).then(a => a.forEach(c => c.navigate(c.url).catch(() => {})));
+})()));
 addEventListener('fetch', e => {
   const u = new URL(e.request.url), key = e.request.mode === 'navigate' ? '/' : u.pathname;
   if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(api|auth|mcp|authorize|oauth|hooks|\.well-known)/.test(u.pathname) || !SHELL.includes(key)) return;

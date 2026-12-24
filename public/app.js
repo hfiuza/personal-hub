@@ -381,5 +381,12 @@ addEventListener('popstate', fromHash); addEventListener('hashchange', fromHash)
 addEventListener('online', () => { send(); }); document.addEventListener('visibilitychange', () => { document.hidden ? PG.flush() : refresh(); });
 setInterval(() => { if (!document.hidden && !net.signedOut) refresh(); }, 30000);
 navigator.serviceWorker?.addEventListener('message', e => e.data?.open && openTask(e.data.open));
-navigator.serviceWorker?.register('/sw.js').catch(() => {});
+// A new version replaces the open one by itself, but never while something is being written or open.
+const sw = navigator.serviceWorker; let had = !!sw?.controller, stale = false;
+const writing = () => $('panel').open || $('menu').open || $('q')?.value || document.activeElement?.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+const renew = () => { if (stale && !busy && !notion && !writing()) location.reload(); };
+const newer = () => sw?.getRegistration().then(r => r?.update()).catch(() => {});
+sw?.addEventListener('controllerchange', () => { stale = had; had = true; renew(); });
+sw?.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { renew(); newer(); } }); setInterval(renew, 5000); setInterval(newer, 36e5);
 fromHash(); refresh();
