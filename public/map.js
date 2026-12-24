@@ -35,9 +35,9 @@ export function map(lands, esc) {
   };
   for (const row of rows) { row.forEach((l, c) => land(l, 46 + c * CW + (row.length === 2 ? c * 60 + 40 : row.length === 1 ? 300 : 0), y + [0, 16, 5][c])); y += Math.max(...row.map(tall)) + 34; }
   const shore = y + 4, H = shore + (sea[0] ? tall(sea[0]) + 40 : 130), line = (dy, w) => `<path d="M17 ${shore + dy}C110 ${shore - 22 + dy} 160 ${shore + 34 + dy} 260 ${shore + 14 + dy}S420 ${shore + 40 + dy} 520 ${shore + 18 + dy} 690 ${shore + 44 + dy} 790 ${shore + 12 + dy} 910 ${shore + 20 + dy} 983 ${shore - 8 + dy}" fill="none" stroke-width="${w}"/>`;
-  if (sea[0]) land(sea[0], 330, shore + 26);
+  if (sea[0]) { out += '<g class="over">'; land(sea[0], 330, shore + 26); out += '</g>'; }
   stops.sort((a, b) => a[0] - b[0]); let road = '';
   stops.forEach(([, x, y1], i) => { y1 -= 5; if (!i) { road = `M${x} ${y1}`; return; } const [, a, b0] = stops[i - 1], b = b0 - 5, k = x === a ? 26 : 46; road += `C${a - k} ${b + (y1 > b ? 10 : -10)} ${x - k - 10} ${y1 + (y1 > b ? -14 : 14)} ${x} ${y1}`; });
   const waves = [[70, 74], [150, 104], [230, 70], [690, 82], [640, 116], [760, 118], [120, 150], [700, 160]].filter(([, d]) => shore + d < H - 34).map(([x, d]) => at(x, shore + d, wave)).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="group" aria-label="Map of your initiatives and projects"><g class="frame"><rect x="10" y="10" width="${W - 20}" height="${H - 20}"/><rect x="17" y="17" width="${W - 34}" height="${H - 34}" stroke-width=".7"/></g><g>${line(0, 2)}${line(8, .9)}${line(17, .5)}</g>${waves}${at(884, shore + 84 > H - 70 ? H - 74 : shore + 92, compass)}${road ? `<path class="road" d="${road}"/>` : ''}${out}</svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="group" aria-label="Map of your initiatives and projects"><g class="frame"><rect x="10" y="10" width="${W - 20}" height="${H - 20}"/><rect x="17" y="17" width="${W - 34}" height="${H - 34}" stroke-width=".7"/></g><path class="sea" d="M17 ${shore}C110 ${shore - 22} 160 ${shore + 34} 260 ${shore + 14}S420 ${shore + 40} 520 ${shore + 18} 690 ${shore + 44} 790 ${shore + 12} 910 ${shore + 20} 983 ${shore - 8}V${H - 17}H17z"/><g>${line(0, 2)}${line(8, .9)}${line(17, .5)}</g>${waves}${at(884, shore + 84 > H - 70 ? H - 74 : shore + 92, compass)}${road ? `<path class="road" d="${road}"/>` : ''}${out}</svg>`;
 }
