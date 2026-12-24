@@ -1,0 +1,34 @@
+# Data model
+
+**Initiatives → projects → tasks and pages.** An initiative can also hold pages directly. The schema is in `src/db.js`.
+
+| Table | Notes |
+|---|---|
+| `initiatives` | `color` 0 means "none chosen": the app gives it the next free colour |
+| `projects` | `key` is the prefix of task IDs. `kind`: `tasks`, or `knowledge` for notes kept out of task lists |
+| `tasks` | `num` + project key = the ID (`HOME-12`). `parent_id` makes a subtask |
+| `completions` | One row each time a repeating task is done |
+| `comments` | On tasks |
+| `pages` | `body` is Markdown, `props` are named fields, `rev` counts edits |
+| `page_versions` | Earlier texts, kept when overwritten |
+| `themes` | Older way to group pages. Still works, but pages now belong to a project or initiative |
+| `events`, `calendars`, `conflicts` | Copy of Google Calendar, and overwritten versions |
+| `files` | Index of files kept in Google Drive |
+| `kv`, `sessions`, `push_subs`, `op_log` | Settings, sign-ins, devices, ops already applied |
+
+## Rules
+- **The deadline leads.** `deadline` is the main date. `due_date`, when set, is always the same day; it adds a time, reminder or repeat. `syncDates` in `public/core.js` enforces it:
+  - set the date → the deadline moves with it;
+  - set the deadline → an existing date moves with it;
+  - clear the deadline → the date goes too; clear the date → the deadline stays;
+  - both given → the deadline wins.
+- A repeating task moves to its next date when completed, instead of closing.
+- Moving a task to another project gives it a new number and takes its direct subtasks along.
+- A page has one home: a parent page, else a project, else an initiative. A subpage lives where its parent lives.
+- The project `inbox` is built in, can't be deleted, and holds tasks nobody has placed. The app hides it while it is empty.
+- Deleting sets `deleted_at`, so it can be undone. Deleting an initiative leaves its projects without one.
+- `sort` is a decimal. Dragging puts an item halfway between its neighbours, or renumbers the list if there is no room.
+- Dates are `YYYY-MM-DD` in the owner's time zone; moments are milliseconds.
+
+## Limits
+5 ops per request from the app, 8 tasks per call from Claude. D1's free plan allows 5 million rows read and 100,000 written a day; past that it stops until the next day, it doesn't charge.

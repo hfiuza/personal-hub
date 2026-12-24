@@ -1,0 +1,14 @@
+# Lessons
+
+| What happened | What to do |
+|---|---|
+| The phone kept showing the old version | The app now updates itself (`renew` in `app.js`), but only if `CACHE` in `sw.js` was raised |
+| The installed app kept its old icon | Android checks about once a day. Icons need new file names |
+| A push went out although a test had just failed | Run the tests, read the result, and only then push. Don't chain them with `;` |
+| One test failed once, then passed 16 times | Cause unknown. If it returns, keep the whole log |
+| Notion export looked empty | Notion puts zips inside the zip. `notion.js` reads all of them; the test covers it |
+| Moving tasks in bulk failed halfway | A move renumbers the task and its subtasks. List them again before the next batch |
+| New connector tools or fields don't appear in Claude | Claude keeps the list from when it connected. Reconnect the connector |
+| Reordering would have changed initiative colours | `side.js` saves each one's colour before moving |
+| Files edited while the test server runs aren't served at once | Wait a few seconds, and check what is really served |
+| A sandbox could not open the live site with `curl` | Use a browser tool, or check the build status on GitHub |
