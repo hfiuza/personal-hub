@@ -10,7 +10,7 @@
 | `completions` | One row each time a repeating task is done |
 | `comments` | On tasks |
 | `pages` | `body` is Markdown, `props` are named fields, `rev` counts edits |
-| `page_versions` | Earlier texts, kept when overwritten |
+| `page_versions` | Earlier texts, the latest 40 per page |
 | `themes` | Older way to group pages. Still works, but pages now belong to a project or initiative |
 | `events`, `calendars`, `conflicts` | Copy of Google Calendar, and overwritten versions |
 | `files` | Index of files kept in Google Drive |
@@ -23,7 +23,7 @@
   - clear the deadline → the date goes too; clear the date → the deadline stays;
   - both given → the deadline wins.
 - A repeating task moves to its next date when completed, instead of closing.
-- Moving a task to another project gives it a new number and takes its direct subtasks along.
+- Moving a task to another project gives it a new number and takes up to 8 direct subtasks along.
 - A page has one home: a parent page, else a project, else an initiative. A subpage lives where its parent lives.
 - The project `inbox` is built in, can't be deleted, and holds tasks nobody has placed. The app hides it while it is empty.
 - Deleting sets `deleted_at`, so it can be undone. Deleting an initiative leaves its projects without one.
@@ -31,4 +31,4 @@
 - Dates are `YYYY-MM-DD` in the owner's time zone; moments are milliseconds.
 
 ## Limits
-5 ops per request from the app, 8 tasks per call from Claude. D1's free plan allows 5 million rows read and 100,000 written a day; past that it stops until the next day, it doesn't charge.
+5 ops per request from the app, 8 tasks per call from Claude (4 when turning tasks into pages). D1's free plan allows 5 million rows read and 100,000 written a day; past that it stops until the next day, it doesn't charge.

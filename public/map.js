@@ -25,7 +25,7 @@ export function map(lands, esc) {
   const rows = []; for (let i = 0; i < dry.length; i += 3) rows.push(dry.slice(i, i + 3));
   const tall = l => 128 + Math.min(l.places.length, PER + 1) * STEP; let y = 44, out = '', stops = [];
   const land = (l, x, y0) => {
-    const r = seedOf(l.id), many = l.places.length > PER + 1, shown = many ? l.places.slice(0, PER) : l.places;
+    const r = seedOf(l.id), many = l.places.length > PER + 1, shown = many ? [...l.places].sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || 0).slice(0, PER) : l.places; // never hide what is due
     out += `<g transform="translate(${x + 14 + r % 24} ${y0 + 52})">${ART[l.kind] || ART.star}</g><g class="land" ${l.id ? `data-a="go" data-id="i-${l.id}" role="link" tabindex="0"` : ''}><text x="${x}" y="${y0 + 100}">${esc(cut(l.name, 21))}</text></g>`;
     shown.forEach((p, i) => {
       const px = x + 10 + [4, 26, 12, 38, 18, 30, 8][(i + r) % 7], py = y0 + 128 + i * STEP; if (p.due !== undefined) stops.push([p.due, px, py]);

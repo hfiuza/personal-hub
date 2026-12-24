@@ -4,7 +4,7 @@ One Cloudflare Worker serves the app, its API, the calendar sync and the Claude 
 
 ## How a change travels
 1. The app calls `mutate({ op: 'task.save', task: id, set: {…} })` in `public/store.js`.
-2. `change()` applies it to the copy in memory, so the screen updates at once. The op waits in a queue in `localStorage`.
+2. `change()` applies it to the copy in memory, so the screen updates at once. The op waits in a queue in `localStorage`. Page texts are kept in IndexedDB, because they are too big for it.
 3. `send()` posts up to 5 ops to `/api/ops`. If the server fails, they stay queued, the app says so and retries one at a time.
 4. `applyOps()` in `src/ops.js` applies them. Every op has an id, kept in `op_log`, so sending one twice changes nothing.
 5. `refresh()` fetches `/api/state` and rebuilds the copy, with unsent ops on top.

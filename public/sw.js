@@ -1,5 +1,5 @@
 // Keeps the app opening offline and shows task reminders. Your data is kept by the app itself, not here.
-const CACHE = 'hub-9', SHELL = ['/', '/app.css', '/app.js', '/store.js', '/core.js', '/md.js', '/pages.js', '/side.js', '/map.js', '/notion.js', '/manifest.webmanifest', '/icon-land-192.png', '/font.woff2', '/font-ext.woff2', '/font-italic.woff2', '/font-title.woff2'];
+const CACHE = 'hub-10', SHELL = ['/', '/app.css', '/app.js', '/store.js', '/core.js', '/md.js', '/pages.js', '/side.js', '/map.js', '/notion.js', '/manifest.webmanifest', '/icon-land-192.png', '/font.woff2', '/font-ext.woff2', '/font-italic.woff2', '/font-title.woff2'];
 addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(x => x !== CACHE); await Promise.all(old.map(x => caches.delete(x))); await clients.claim();

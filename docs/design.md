@@ -20,4 +20,5 @@ An old fantasy map: initiatives are lands, projects are places, and a dotted red
 - **Today** (due, overdue, in progress, events), **Upcoming** (next 7 days), **Overview** (map, then the whole tree), **Calendar**.
 - The sidebar always shows the tree on wide screens. With a mouse it can be resized, hidden, and its items dragged.
 - Under 900 px wide: the sidebar becomes a drawer, with a bar at the bottom. The map starts hidden there and is swiped sideways.
-- Everything draggable also works with Alt + arrows, or in the edit window.
+- Initiatives, projects and pages can also be reordered with Alt + up or down. Anything can be moved from its own edit window.
+- The map shows up to six places per land, those with something due first, then "and N more".
