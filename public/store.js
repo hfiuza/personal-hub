@@ -1,6 +1,6 @@
 // The app's copy of your data. Changes show at once, wait in a queue, and are sent when there is a connection.
 import { cut, plain } from './md.js';
-import { anchorRepeat, isOpen, localDate, nextDue } from './core.js';
+import { anchorRepeat, isOpen, localDate, nextDue, syncDates } from './core.js';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the server still has everything */ } };
 export const uid = () => crypto.randomUUID().replaceAll('-', '');
@@ -47,10 +47,11 @@ function change(s, op) {
       if (f.status) f.done_at = isOpen(f) ? 0 : t?.done_at || now;
       set('tasks', op.task, () => ({ num: 0, project_id: 'inbox', parent_id: '', title: '', notes: '', status: 'todo', priority: 0, labels: [], section: '', due_date: '', due_time: '', deadline: '', duration: 0, repeat: null, repeat_text: '', remind_before: 0, sort: now, created_at: now, done_at: 0, comments: 0 }), f);
       const x = s.tasks.find(t => t.id === op.task);
+      syncDates(x, f);
       if (!x.due_date) { x.due_time = ''; x.repeat = null; } else x.repeat = anchorRepeat(x.repeat, x.due_date);
       if ('repeat' in f) x.repeat_text = '';
     } else if (!t) return;
-    else if (what === 'complete' && isOpen(t)) t.repeat ? Object.assign(t, { due_date: nextDue(t.repeat, t.due_date, op.today), status: t.status === 'doing' ? 'todo' : t.status }) : Object.assign(t, { status: 'done', done_at: now });
+    else if (what === 'complete' && isOpen(t)) t.repeat ? (d => Object.assign(t, { due_date: d, deadline: d, status: t.status === 'doing' ? 'todo' : t.status }))(nextDue(t.repeat, t.due_date, op.today)) : Object.assign(t, { status: 'done', done_at: now });
     else if (what === 'delete') { const gone = new Set([t.id]); for (let n = 0; n !== gone.size;) { n = gone.size; s.tasks.forEach(x => gone.has(x.parent_id) && gone.add(x.id)); } s.tasks = s.tasks.filter(x => !gone.has(x.id)); }
   } else if (kind === 'project') {
     if (what === 'save') set('projects', op.project, () => ({ key: '…', summary: '', color: 0, status: 'active', target_date: '', initiative_id: '', kind: 'tasks', sort: now }), op.set);

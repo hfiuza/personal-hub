@@ -1,6 +1,6 @@
 // Every change to tasks, projects, comments and events goes through applyOp,
 // whether it comes from the app or from Claude. Each op carries a unique id, so a retry is harmless.
-import { anchorRepeat, isDate, isTime, isOpen, KIND, localDate, makeKey, nextDue, PRIORITY, PROJECT_STATUS, STATUS, zonedToUtc } from '../public/core.js';
+import { anchorRepeat, isDate, isTime, isOpen, KIND, localDate, makeKey, nextDue, PRIORITY, PROJECT_STATUS, STATUS, zonedToUtc, syncDates } from '../public/core.js';
 import { cut, plain } from '../public/md.js';
 import { all, bump, forgetTimezone, kvSet, newId, one, run, timezone, UserError } from './db.js';
 
@@ -39,7 +39,8 @@ const OPS = {
       if (f.parent_id === op.task) bad('A task cannot be inside itself');
       for (let p = f.parent_id, i = 0; p && i < 20; i++) { const r = await one(env, 'SELECT parent_id p, project_id FROM tasks WHERE id=?', p); if (!r) bad('The parent task does not exist'); if (r.p === op.task) bad('That would put the task inside itself'); if (!i) f.project_id ??= old ? old.project_id : r.project_id; p = r.p; }
     }
-    const t = { id: op.task, project_id: 'inbox', status: 'todo', due_date: '', due_time: '', repeat: '', remind_before: 0, created_at: now, ...old, ...f, updated_at: now };
+    const t = { id: op.task, project_id: 'inbox', status: 'todo', due_date: '', deadline: '', due_time: '', repeat: '', remind_before: 0, created_at: now, ...old, ...f, updated_at: now };
+    syncDates(t, f);
     if (!t.due_date) Object.assign(t, { due_time: '', repeat: '', repeat_text: '' });
     else if (t.repeat) t.repeat = JSON.stringify(anchorRepeat(JSON.parse(t.repeat), t.due_date));
     if ('repeat' in f) t.repeat_text = '';
@@ -55,7 +56,7 @@ const OPS = {
     const t = await one(env, 'SELECT * FROM tasks WHERE id=? AND deleted_at=0', op.task) || bad('That task does not exist');
     if (!isOpen(t)) return;
     const f = { updated_at: now }, tz = await timezone(env);
-    if (t.repeat) { f.due_date = nextDue(JSON.parse(t.repeat), t.due_date, isDate(op.today) ? op.today : localDate(tz)); if (t.status === 'doing') f.status = 'todo'; f.remind_at = remindAt({ ...t, ...f }, tz); f.reminded_at = 0; }
+    if (t.repeat) { f.deadline = f.due_date = nextDue(JSON.parse(t.repeat), t.due_date, isDate(op.today) ? op.today : localDate(tz)); if (t.status === 'doing') f.status = 'todo'; f.remind_at = remindAt({ ...t, ...f }, tz); f.reminded_at = 0; }
     else Object.assign(f, { status: 'done', done_at: now, remind_at: 0 });
     // One transaction: a repeating task can't jump two dates on a retry.
     await env.DB.batch([env.DB.prepare('INSERT INTO completions VALUES(?,?,?,?)').bind(op.id, t.id, t.due_date, now), update(env, 'tasks', t.id, f)]);

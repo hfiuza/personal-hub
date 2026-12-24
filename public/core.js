@@ -118,3 +118,11 @@ export function makeKey(name, taken = []) {
   return k;
 }
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+/** The deadline leads. A date is optional, and when there is one it is always the same day as the deadline. Changes `t`; `f` is what was just set. */
+export function syncDates(t, f) {
+  if (f.deadline) { if (t.due_date) t.due_date = f.deadline; }
+  else if (f.deadline === '' && !f.due_date) t.due_date = '';
+  else if (f.due_date) t.deadline = f.due_date;
+  return t;
+}

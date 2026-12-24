@@ -36,6 +36,16 @@ test('initiatives, projects and tasks', async () => {
   await ops({ op: 'task.delete', task: 'x1' }); s = await state(); assert.ok(!t('x1') && !t('x2')); await ops({ op: 'task.restore', task: 'x1' }); s = await state(); assert.ok(t('x1') && t('x2'));
   await ops({ op: 'initiative.delete', initiative: 'i1' }); assert.ok((await state()).projects.some(p => p.id === 'p1')); await ops({ op: 'initiative.restore', initiative: 'i1' });
 });
+test('the deadline leads, and a date is always the same day', async () => {
+  const at = async () => { const t = (await state()).tasks.find(t => t.id === 'dl1'); return [t.deadline, t.due_date, t.due_time]; }, set = async f => { await ops({ op: 'task.save', task: 'dl1', set: f }); return at(); };
+  assert.deepEqual(await set({ title: 'Tax form', deadline: '2099-03-01' }), ['2099-03-01', '', '']);
+  assert.deepEqual(await set({ due_date: '2099-03-05', due_time: '10:00' }), ['2099-03-05', '2099-03-05', '10:00']);
+  assert.deepEqual(await set({ deadline: '2099-04-01' }), ['2099-04-01', '2099-04-01', '10:00']);
+  assert.deepEqual(await set({ due_date: '2099-01-01', deadline: '2099-05-01' }), ['2099-05-01', '2099-05-01', '10:00']);
+  assert.deepEqual(await set({ due_date: '' }), ['2099-05-01', '', '']);
+  await set({ due_date: '2099-05-02', repeat: { f: 'd', n: 1 } }); await ops({ op: 'task.complete', task: 'dl1' }); assert.deepEqual((await at()).slice(0, 2), ['2099-05-03', '2099-05-03']);
+  assert.deepEqual(await set({ deadline: '' }), ['', '', '']);
+});
 test('a repeated request changes nothing twice', async () => {
   await ops({ op: 'task.save', task: 'r1', set: { title: 'Water plants', due_date: '2099-01-01', repeat: { f: 'd', n: 1 } } });
   const o = { id: id(), op: 'task.complete', task: 'r1', today: '2026-12-24' }; await post('ops', { ops: [o] }); await post('ops', { ops: [o] });
@@ -107,7 +117,7 @@ test('Claude connector: approval, tools and undo', async () => {
   const e = (await call('save_event', { title: 'Flight', start: `${day(5)} 07:40` })).saved; assert.equal(e.end, `${day(5)} 08:40`); assert.equal(g.events.get(e.id).summary, 'Flight');
   const m = (await call('save_event', { id: e.id, start: `${day(6)} 09:00` })).saved; assert.deepEqual([m.start, m.end], [`${day(6)} 09:00`, `${day(6)} 10:00`]);
   assert.ok((await call('search', { query: 'flight' })).events.length); await call('delete_event', { id: e.id }); assert.equal(g.events.get(e.id).status, 'cancelled');
-  await call('save_project', { id: 'Lisbon trip', kind: 'knowledge' }); await call('update_tasks', { tasks: [{ id: 'LT-1', status: 'todo', due: '' }] }); assert.ok(!(await call('list_tasks', { limit: 200 })).tasks.some(x => x.id === 'LT-1')); assert.equal((await call('list_tasks', { project: 'Lisbon trip' })).tasks.length, 1);
+  await call('save_project', { id: 'Lisbon trip', kind: 'knowledge' }); await call('update_tasks', { tasks: [{ id: 'LT-1', status: 'todo', deadline: '' }] }); assert.ok(!(await call('list_tasks', { limit: 200 })).tasks.some(x => x.id === 'LT-1')); assert.equal((await call('list_tasks', { project: 'Lisbon trip' })).tasks.length, 1);
 });
 test('pages: hierarchy, links, versions and undo', async () => {
   await ops({ op: 'theme.save', theme: 'ha', set: { name: 'Trips' } }, { op: 'theme.save', theme: 'hb', set: { name: 'Friends' } }, { op: 'page.save', page: 'pa', by: 'phone', set: { title: 'Lisbon', theme_id: 'ha', body: '# Plan\nSee [[Ana]]', props: [['Status', 'Idea']], tags: ['city', 'city'] } });

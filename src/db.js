@@ -27,6 +27,10 @@ const STEPS = [[
   `CREATE TABLE files(id TEXT PRIMARY KEY, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, page_id TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
 ], [
   `ALTER TABLE pages ADD COLUMN initiative_id TEXT NOT NULL DEFAULT ''`,
+], [ // the deadline leads; a date, when there is one, is the same day
+  `UPDATE tasks SET deadline=due_date WHERE due_date<>'' AND deadline=''`,
+  `UPDATE tasks SET due_date=deadline WHERE due_date<>'' AND due_date<>deadline AND status NOT IN ('done','canceled')`,
+  `UPDATE kv SET value=CAST(value AS INTEGER)+1 WHERE key='v'`,
 ]];
 let ready = false;
 export async function migrate(env) {
