@@ -10,7 +10,7 @@
 | `completions` | One row each time a repeating task is done |
 | `comments` | On tasks |
 | `pages` | `body` is Markdown, `props` are named fields, `rev` counts edits |
-| `page_versions` | Earlier texts, the latest 40 per page |
+| `page_versions` | Earlier texts, the latest 40 per page. One is kept at most every 10 minutes, but always when someone else (another device, or Claude) wrote the text being replaced |
 | `themes` | Older way to group pages. Still works, but pages now belong to a project or initiative |
 | `events`, `calendars`, `conflicts` | Copy of Google Calendar, and overwritten versions |
 | `files` | Index of files kept in Google Drive |

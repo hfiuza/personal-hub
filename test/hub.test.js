@@ -154,6 +154,9 @@ test('Claude: pages', async () => {
   const { saved: p } = await call('save_page', { title: 'Porto weekend', theme: 'Viagens', body: '# Plan\n\nDay one\n\nDay two', fields: { Status: 'Done' } }); assert.equal(p.theme, 'Viagens'); assert.equal((await call('get_page', { id: 'porto weekend' })).body, '# Plan\nDay one\nDay two');
   await call('save_page', { id: p.id, find: 'Day two', replace_with: 'Day 2: $& Beach', append: '- Pastries', fields: { Status: '', With: 'Ana' } }); const q = await call('get_page', { id: p.id }); assert.equal(q.body, '# Plan\nDay one\nDay 2: $& Beach\n- Pastries'); assert.deepEqual(q.fields, { With: 'Ana' });
   assert.match((await call('save_page', { id: p.id, find: 'nope', replace_with: 'x' })).error, /not in the page/); assert.ok((await call('search', { query: 'pastries' })).pages.length); assert.ok((await call('list_pages', { theme: 'viagens' })).pages.length);
+  // What the owner just wrote is always kept when Claude replaces it, however soon.
+  await ops({ op: 'page.save', page: p.id, by: 'phone', set: { body: 'Written by hand a moment ago' } }); await call('save_page', { id: p.id, body: 'Replaced by Claude, and pastries' });
+  const kept = await (await req('/api/versions?page=' + p.id)).json(); assert.ok((await Promise.all(kept.map(async v => (await (await req('/api/version?id=' + v.id)).json())[0].body))).includes('Written by hand a moment ago'));
   const d = await call('delete_page', { id: p.id }); assert.ok((await call('get_page', { id: p.id })).error); await call('restore', { token: d.undo_token }); assert.ok((await call('get_page', { id: p.id })).body);
 });
 test('pages live in an initiative or in one of its projects', async () => {

@@ -120,7 +120,7 @@ const OPS = {
     if (!old) { await insert(env, 'pages', { sort: now, created_at: now, ...f, id: op.page }).run(); return; }
     if (text && old.body) {
       const clash = op.base != null && op.base < old.rev && old.by !== f.by, last = clash ? null : await one(env, 'SELECT MAX(at) at FROM page_versions WHERE page_id=?', op.page);
-      if (clash || (last.at || 0) < now - 6e5 || f.body.length < old.body.length / 2) {
+      if (clash || old.by !== f.by || (last.at || 0) < now - 6e5 || f.body.length < old.body.length / 2) {
         await insert(env, 'page_versions', { id: newId(), page_id: op.page, title: old.title, body: old.body, reason: clash ? 'edited in two places' : '', at: now }).run();
         await run(env, 'DELETE FROM page_versions WHERE page_id=?1 AND id NOT IN (SELECT id FROM page_versions WHERE page_id=?1 ORDER BY at DESC LIMIT 40)', op.page);
       }

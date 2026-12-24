@@ -12,3 +12,4 @@
 | Reordering would have changed initiative colours | `side.js` saves each one's colour before moving |
 | Files edited while the test server runs aren't served at once | Wait a few seconds, and check what is really served |
 | A sandbox could not open the live site with `curl` | Use a browser tool, or check the build status on GitHub |
+| Claude replaced a page the owner had just edited, and no copy was kept | Read a page again right before replacing its text. The server now always keeps the other person's version |
