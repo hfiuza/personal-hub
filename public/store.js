@@ -36,7 +36,7 @@ export async function pullBodies() {
 }
 
 function change(s, op) {
-  const set = (list, id, make, f) => { const x = s[list].find(x => x.id === id); x ? Object.assign(x, f) : s[list].push({ id, ...make(), ...f }); };
+  const set = (list, id, make, f) => { const x = s[list].find(x => x.id === id); x ? Object.assign(x, f) : s[list].push({ id, ...make(), ...f }); if ('sort' in f) s[list].sort((a, b) => a.sort - b.sort); };
   const now = Date.now(), [kind, what] = op.op.split('.');
   if (what === 'restore' && kind !== 'conflict') { for (const [l, x] of op.back || []) if (!s[l].some(y => y.id === x.id)) s[l].push(x); return; }
   if (kind === 'task') {
