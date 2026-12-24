@@ -25,6 +25,8 @@ const STEPS = [[
   `CREATE TABLE page_versions(id TEXT PRIMARY KEY, page_id TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`,
   `CREATE INDEX versions_page ON page_versions(page_id,at)`,
   `CREATE TABLE files(id TEXT PRIMARY KEY, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, page_id TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
+], [
+  `ALTER TABLE pages ADD COLUMN initiative_id TEXT NOT NULL DEFAULT ''`,
 ]];
 let ready = false;
 export async function migrate(env) {
@@ -44,7 +46,9 @@ export const run = async (env, sql, ...a) => (await env.DB.prepare(sql).bind(...
 export const kvGet = async (env, k) => (await env.DB.prepare('SELECT value FROM kv WHERE key=?').bind(k).first())?.value;
 export const kvSet = (env, k, v) => run(env, 'INSERT INTO kv VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2', k, String(v));
 export const bump = env => run(env, `INSERT INTO kv VALUES('v','1') ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+1`);
-export const timezone = async env => await kvGet(env, 'tz') || 'America/Sao_Paulo';
+let tz = { at: 0, v: '' };
+export const timezone = async env => { if (tz.at < Date.now() - 3e4) tz = { at: Date.now(), v: await kvGet(env, 'tz') || 'America/Sao_Paulo' }; return tz.v; };
+export const forgetTimezone = () => { tz.at = 0; };
 /** Bulk upsert in one query (the free plan limits queries per request). */
 export function upsert(env, table, cols, rows, key, extra = '') {
   return env.DB.prepare(`INSERT INTO ${table}(${cols.join()}) SELECT ${cols.map(c => `json_extract(value,'$.${c}')`).join()} FROM json_each(?) WHERE true ON CONFLICT(${key}) DO UPDATE SET ${cols.filter(c => !key.split(',').includes(c)).map(c => `${c}=excluded.${c}`).join()} ${extra}`).bind(JSON.stringify(rows));

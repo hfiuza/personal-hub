@@ -1,12 +1,12 @@
 // The app's copy of your data. Changes show at once, wait in a queue, and are sent when there is a connection.
-import { plain } from './md.js';
+import { cut, plain } from './md.js';
 import { anchorRepeat, isOpen, localDate, nextDue } from './core.js';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: the server still has everything */ } };
 export const uid = () => crypto.randomUUID().replaceAll('-', '');
 let base = load('hub-data'), queue = load('hub-queue') || [], sending = false, listeners = [], problem = () => {};
 export let S = null;
-export const net = { online: true, signedOut: false };
+export const net = { online: true, signedOut: false, problem: '' };
 export const waiting = () => queue.length;
 export const onChange = f => listeners.push(f), onProblem = f => { problem = f; };
 const tell = () => listeners.forEach(f => f());
@@ -64,9 +64,10 @@ function change(s, op) {
   } else if (kind === 'page') {
     if (what === 'save') {
       const { body, ...f } = op.set, old = s.pages.find(p => p.id === op.page); if (old && op.fresh) return;
-      if (body !== undefined) f.excerpt = plain(body.slice(0, 1500)).slice(0, 160);
+      if (body !== undefined) f.excerpt = cut(plain(cut(body, 1500)), 160);
+      if (f.parent_id) f.project_id = f.initiative_id = ''; else if (f.project_id) f.initiative_id = ''; else if (f.initiative_id) f.project_id = '';
       if (f.parent_id) f.theme_id = s.pages.find(p => p.id === f.parent_id)?.theme_id ?? '';
-      set('pages', op.page, () => ({ theme_id: '', parent_id: '', project_id: '', title: '', excerpt: '', tags: [], props: [], pinned: 0, sort: now, rev: 0, body_at: 0, created_at: now }), { ...f, updated_at: now });
+      set('pages', op.page, () => ({ theme_id: '', parent_id: '', project_id: '', initiative_id: '', title: '', excerpt: '', tags: [], props: [], pinned: 0, sort: now, rev: 0, body_at: 0, created_at: now }), { ...f, updated_at: now });
       if ('theme_id' in f) for (const x of family(s, op.page)) x.theme_id = f.theme_id;
     }
     if (what === 'delete') { const gone = new Set(family(s, op.page).map(p => p.id)); s.pages = s.pages.filter(p => !gone.has(p.id)); }
@@ -105,17 +106,22 @@ async function call(path, body) {
 }
 /** For things that need a connection right away. */
 export async function ask(path, body) { try { const d = await call(path, body); net.online = true; return d; } catch (e) { throw e.known ? e : new Error('You seem to be offline. Try again when connected.'); } }
+let batch = 5, retry;
 export async function send() {
   if (sending) return; sending = true;
   try {
     while (queue.length) {
-      const some = queue.slice(0, 5), { results } = await call('ops', { ops: some.map(({ back, ...o }) => o) });
-      net.online = true;
+      const some = queue.slice(0, batch), { results } = await call('ops', { ops: some.map(({ back, ...o }) => o) });
+      net.online = true; net.problem = ''; batch = 5;
       queue = queue.slice(some.length); save('hub-queue', queue);
       for (const r of results) if (r.error) problem(r.error);
     }
     await refresh(true);
-  } catch (e) { if (!e.known) net.online = false; tell(); } finally { sending = false; }
+  } catch (e) {
+    // The changes stay in the queue. Say so, and try again more gently, one at a time.
+    if (!e.known) net.online = false; else if (!net.signedOut) { net.problem = e.message; batch = 1; clearTimeout(retry); retry = setTimeout(send, 20000); }
+    tell();
+  } finally { sending = false; }
 }
 export async function refresh(force) {
   try {

@@ -1,8 +1,8 @@
 // Every change to tasks, projects, comments and events goes through applyOp,
 // whether it comes from the app or from Claude. Each op carries a unique id, so a retry is harmless.
 import { anchorRepeat, isDate, isTime, isOpen, KIND, localDate, makeKey, nextDue, PRIORITY, PROJECT_STATUS, STATUS, zonedToUtc } from '../public/core.js';
-import { plain } from '../public/md.js';
-import { all, bump, kvSet, newId, one, run, timezone, UserError } from './db.js';
+import { cut, plain } from '../public/md.js';
+import { all, bump, forgetTimezone, kvSet, newId, one, run, timezone, UserError } from './db.js';
 
 const bad = m => { throw new UserError(m); };
 const text = max => v => String(v ?? '').slice(0, max);
@@ -21,7 +21,7 @@ const PROJECT = { name: required(120), key: v => text(6)(v).toUpperCase().replac
 const { key: _k, initiative_id: _i, kind: _d, ...INITIATIVE } = PROJECT;
 const EVENT = { title: required(1000), location: text(1000), notes: text(8000) };
 const strings = (n, len) => v => JSON.stringify([...new Set((Array.isArray(v) ? v : []).map(x => String(x).trim().slice(0, len)).filter(Boolean))].slice(0, n));
-const PAGE = { title: required(300), body: v => { const s = String(v ?? ''); return s.length > 9e5 ? bad('That page is too long: split it into subpages') : s; }, theme_id: text(64), parent_id: text(64), project_id: text(64), tags: strings(30, 60), props: v => JSON.stringify((Array.isArray(v) ? v : []).filter(x => Array.isArray(x) && String(x[0] ?? '').trim()).map(x => [String(x[0]).trim().slice(0, 80), String(x[1] ?? '').slice(0, 2000)]).slice(0, 40)), pinned: int(0, 1), sort: v => +v || 0 };
+const PAGE = { title: required(300), body: v => { const s = String(v ?? ''); return s.length > 9e5 ? bad('That page is too long: split it into subpages') : s; }, theme_id: text(64), parent_id: text(64), project_id: text(64), initiative_id: text(64), tags: strings(30, 60), props: v => JSON.stringify((Array.isArray(v) ? v : []).filter(x => Array.isArray(x) && String(x[0] ?? '').trim()).map(x => [String(x[0]).trim().slice(0, 80), String(x[1] ?? '').slice(0, 2000)]).slice(0, 40)), pinned: int(0, 1), sort: v => +v || 0 };
 const THEME = { name: required(80), color: int(0, 7), icon: text(20), sort: v => +v || 0 };
 const TREE = `WITH RECURSIVE x(id) AS (SELECT ?1 UNION SELECT p.id FROM pages p JOIN x ON p.parent_id=x.id)`;
 const clean = (shape, set) => Object.fromEntries(Object.entries(set || {}).filter(([k]) => shape[k]).map(([k, v]) => [k, shape[k](v)]));
@@ -109,11 +109,13 @@ const OPS = {
     if (f.parent_id) {
       const p = await one(env, 'SELECT theme_id FROM pages WHERE id=? AND deleted_at=0', f.parent_id) || bad('The parent page does not exist');
       if (old && await one(env, TREE + ' SELECT 1 y FROM x WHERE id=?2', op.page, f.parent_id)) bad('A page cannot be inside itself');
-      f.theme_id = p.theme_id;
+      f.theme_id = p.theme_id; f.project_id = f.initiative_id = ''; // a subpage lives where its parent lives
     }
+    if (f.project_id) { if (!await one(env, 'SELECT 1 x FROM projects WHERE id=? AND deleted_at=0', f.project_id)) bad('That project does not exist'); f.initiative_id = ''; }
+    else if (f.initiative_id) { if (!await one(env, 'SELECT 1 x FROM initiatives WHERE id=? AND deleted_at=0', f.initiative_id)) bad('That initiative does not exist'); f.project_id = ''; }
     f.updated_at = now;
     const text = 'body' in f && f.body !== old?.body, rename = old && f.title && f.title !== old.title;
-    if (text || !old) { f.excerpt = plain(String(f.body ?? '').slice(0, 1500)).slice(0, 160); f.body_at = now; f.rev = (old?.rev || 0) + 1; f.by = String(op.by || '').slice(0, 40); }
+    if (text || !old) { f.excerpt = cut(plain(cut(f.body, 1500)), 160); f.body_at = now; f.rev = (old?.rev || 0) + 1; f.by = String(op.by || '').slice(0, 40); }
     if (!old) { await insert(env, 'pages', { sort: now, created_at: now, ...f, id: op.page }).run(); return; }
     if (text && old.body) {
       const clash = op.base != null && op.base < old.rev && old.by !== f.by, last = clash ? null : await one(env, 'SELECT MAX(at) at FROM page_versions WHERE page_id=?', op.page);
@@ -155,7 +157,7 @@ const OPS = {
     await OPS['event.save'](env, { cal: c.cal, event: live ? c.event_id : 'h' + newId(), set: { ...d, all_day: !!d.all_day } }, now);
     await run(env, 'DELETE FROM conflicts WHERE id=?', c.id);
   },
-  async 'settings.save'(env, op) { try { new Intl.DateTimeFormat('en', { timeZone: op.tz }); } catch { bad('Unknown time zone'); } await kvSet(env, 'tz', op.tz); },
+  async 'settings.save'(env, op) { try { new Intl.DateTimeFormat('en', { timeZone: op.tz }); } catch { bad('Unknown time zone'); } await kvSet(env, 'tz', op.tz); forgetTimezone(); },
 };
 export function checkTimes(s) {
   const all_day = s.all_day ? 1 : 0;
@@ -166,13 +168,16 @@ export function checkTimes(s) {
 }
 /** Applies ops in order. Returns [{id, error?}]; one bad op doesn't stop the rest. */
 export async function applyOps(env, ops) {
-  const out = [];
-  for (const op of ops) {
-    if (!OPS[op?.op] || typeof op.id !== 'string' || !op.id) { out.push({ id: op?.id, error: 'Unknown change' }); continue; }
-    if (await one(env, 'SELECT 1 x FROM op_log WHERE id=?', op.id)) { out.push({ id: op.id }); continue; }
-    try { await OPS[op.op](env, op, Date.now()); await run(env, 'INSERT OR IGNORE INTO op_log VALUES(?,?)', op.id, Date.now()); out.push({ id: op.id }); }
-    catch (e) { if (!(e instanceof UserError)) throw e; out.push({ id: op.id, error: e.message }); }
-  }
+  const out = [], fine = []; // few queries per change: the free plan limits them per request
+  const seen = new Set((await all(env, 'SELECT id FROM op_log WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ops.map(o => String(o?.id))))).map(x => x.id));
+  try {
+    for (const op of ops) {
+      if (!OPS[op?.op] || typeof op.id !== 'string' || !op.id) { out.push({ id: op?.id, error: 'Unknown change' }); continue; }
+      if (!seen.has(op.id)) try { await OPS[op.op](env, op, Date.now()); seen.add(op.id); fine.push(op.id); }
+      catch (e) { if (!(e instanceof UserError)) throw e; out.push({ id: op.id, error: e.message }); continue; }
+      out.push({ id: op.id });
+    }
+  } finally { if (fine.length) await run(env, 'INSERT OR IGNORE INTO op_log SELECT value, ?2 FROM json_each(?1)', JSON.stringify(fine), Date.now()); }
   await bump(env);
   return out;
 }

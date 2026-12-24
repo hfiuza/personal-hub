@@ -146,4 +146,20 @@ test('Claude: pages', async () => {
   assert.match((await call('save_page', { id: p.id, find: 'nope', replace_with: 'x' })).error, /not in the page/); assert.ok((await call('search', { query: 'pastries' })).pages.length); assert.ok((await call('list_pages', { theme: 'viagens' })).pages.length);
   const d = await call('delete_page', { id: p.id }); assert.ok((await call('get_page', { id: p.id })).error); await call('restore', { token: d.undo_token }); assert.ok((await call('get_page', { id: p.id })).body);
 });
+test('pages live in an initiative or in one of its projects', async () => {
+  const { all } = await import('./mcp-client.js'), t = await all(base, cookie), st = state, pg = async n => (await st()).pages.find(p => p.title === n);
+  await t('save_initiative', { name: 'Culture' }); await t('save_project', { name: 'Learn chess', key: 'CHESS', initiative: 'Culture' });
+  await t('save_page', { title: 'Openings', project: 'Learn chess' }); await t('save_page', { title: 'Reading list', initiative: 'Culture' }); await t('save_page', { title: 'Sicilian', parent: 'Openings' });
+  const s = await st(), i = s.initiatives.find(x => x.name === 'Culture').id, j = s.projects.find(x => x.name === 'Learn chess').id, f = n => { const p = s.pages.find(x => x.title === n); return [p.initiative_id, p.project_id]; };
+  assert.deepEqual([f('Openings'), f('Reading list'), f('Sicilian')], [['', j], [i, ''], ['', '']]);
+  await t('save_page', { id: 'Reading list', project: 'CHESS' }); let p = await pg('Reading list'); assert.deepEqual([p.initiative_id, p.project_id], ['', j]);
+  await t('save_page', { id: 'Reading list', initiative: 'Culture' }); p = await pg('Reading list'); assert.deepEqual([p.initiative_id, p.project_id], [i, '']);
+  // notes stored as tasks become pages word for word; dated ones are refused and nothing changes
+  const made = await t('create_tasks', { tasks: [{ title: 'Endgames [book](https://example.com/x)', notes: 'Rook first', project: 'CHESS', labels: ['study'] }, { title: 'Club night', project: 'CHESS', due: '2031-01-01' }] }), ids = JSON.stringify(made).match(/CHESS-\d+/g).filter((x, i, l) => l.indexOf(x) === i);
+  await t('create_tasks', { tasks: [{ title: 'Pawns', parent: ids[0], notes: 'two lines\nhere' }] }); await t('add_comment', { id: ids[0], text: 'good one' });
+  const before = (await st()).pages.length; assert.match((await t('turn_into_pages', { ids, project: 'CHESS' })).error, /due date/); assert.equal((await st()).pages.length, before);
+  await t('turn_into_pages', { ids: [ids[0]], project: 'CHESS' }); const e = await pg('Endgames book'), body = JSON.stringify(await t('get_page', { id: 'Endgames book' }));
+  assert.equal(e.project_id, j); assert.deepEqual(e.tags, ['study']); for (const w of ['https://example.com/x', 'Rook first', 'Pawns', 'two lines', 'here', 'good one']) assert.ok(body.includes(w), w);
+  assert.ok(!(await st()).tasks.some(x => /Endgames|Pawns/.test(x.title)));
+});
 test('signing out ends the session', async () => { assert.equal((await post('logout', {})).status, 204); assert.equal((await req('/api/state')).status, 401); });

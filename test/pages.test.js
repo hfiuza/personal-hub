@@ -12,6 +12,12 @@ test('styling never changes the text, and never lets code in', () => {
   for (const s of ['a **b** *c* `d` ~~e~~ [f](https://g.h) [[P]] [[P|1]] ![i](/api/file/x) https://z.y.', '<img src=x onerror=1>', '[x](javascript:alert(1))', '![x](https://evil/x.png)', '**a [[P]] b**', '2 * 3 * 4', '[w](https://e.org/a_(b)) x', '[a](https://x"onclick="1)']) { const h = deco(s, () => 'id"'); assert.equal(strip(h), s, h); assert.ok(!/javascript:[^<]*"|onerror=1>|"onclick/.test(h.replace(/&#\d+;/g, '')) || !/<img src=x/.test(h)); assert.ok(!/<img src="https/.test(h)); }
   assert.ok(!/data-id="javascript/.test(deco('[x](javascript:alert(1))')));
 });
+test('Notion export: content packed in inner zips is never skipped', async () => {
+  const people = { 'People 1.csv': 'Person,Membership Type\nSomeone,Workspace owner\n' }, h = n => String(n).padStart(32, 'a0b1'), notes = d => ({ [`${d}Ideas ${h(1)}.md`]: '# Ideas\n\nhi' });
+  for (const f of [{ ...people, 'Private & Shared.zip': zip(notes('')) }, { ...people, 'Workspace of Someone.zip': zip(notes('Private & Shared/')) }, { ...people, 'ExportBlock-1f-Part-1.zip': zip(notes('')) }]) {
+    const p = await plan(await readZip(new Blob([zip(f)]))); assert.ok(p.roots.some(r => r.title === 'Ideas' && !r.skip)); assert.ok(p.roots.find(r => r.title.startsWith('People')).skip);
+  }
+});
 test('Notion export', async () => {
   assert.deepEqual(parseCsv('a,"b ""c"", d"\r\n"x\ny",2'), [['a', 'b "c", d'], ['x\ny', '2']]);
   await assert.rejects(readZip(new Blob(['nope'])), /not a \.zip/);

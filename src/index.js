@@ -22,7 +22,7 @@ async function state(req, env) {
     `SELECT cal,id,title,start,end,all_day,location,notes,series,rrule,guests,locked,link,pending FROM events WHERE pending<>'delete' AND end>=strftime('%Y-%m-%d','now','-31 days') ORDER BY start LIMIT 2500`,
     `SELECT id,name,role,error,synced_at,page_token<>'' loading FROM calendars ORDER BY rowid`, `SELECT * FROM conflicts ORDER BY at DESC LIMIT 50`,
     `SELECT id,name,color,icon,sort FROM themes WHERE deleted_at=0 ORDER BY sort`,
-    `SELECT id,theme_id,parent_id,project_id,title,excerpt,tags,props,pinned,sort,rev,body_at,created_at,updated_at FROM pages WHERE deleted_at=0 ORDER BY sort`,
+    `SELECT id,theme_id,parent_id,project_id,initiative_id,title,excerpt,tags,props,pinned,sort,rev,body_at,created_at,updated_at FROM pages WHERE deleted_at=0 ORDER BY sort`,
   ].map(s => env.DB.prepare(s)))).map(r => r.results);
   return json({ v, tz: await timezone(env), initiatives: ini, projects: pro, tasks: [...open, ...done].map(row), events: ev, calendars: cal, conflicts: con.map(c => ({ ...c, data: JSON.parse(c.data) })), themes: the, pages: pag.map(p => ({ ...p, tags: JSON.parse(p.tags), props: JSON.parse(p.props) })), drive: await driveState(env) });
 }

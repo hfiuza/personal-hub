@@ -18,7 +18,11 @@ export async function readZip(blob, prefix = '') {
     if (path.endsWith('/') || /(^|\/)(__MACOSX|\.DS_Store)/.test(path)) continue;
     if (flags & 1) throw new Error('This .zip is protected by a password');
     const bytes = async () => { const h = new DataView(await blob.slice(off, off + 30).arrayBuffer()), s = off + 30 + h.getUint16(26, true) + h.getUint16(28, true), part = blob.slice(s, s + packed); return how === 0 ? part : new Response(part.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob(); };
-    if (/\.zip$/i.test(path) && /^(.*\/)?(Export|Part|[0-9a-f-]{20,})/i.test(path)) out.push(...await readZip(await bytes(), prefix)); else out.push({ path: prefix + path.normalize('NFC'), size: real, bytes });
+    if (/\.zip$/i.test(path)) { // Notion packs content in inner zips under all sorts of names: look inside each one
+      const inside = await readZip(await bytes(), prefix).catch(() => null);
+      if (inside?.some(f => /\.(md|csv)$/i.test(f.path))) { out.push(...inside); continue; }
+    }
+    out.push({ path: prefix + path.normalize('NFC'), size: real, bytes });
   }
   return out;
 }
@@ -69,15 +73,14 @@ export async function plan(files, progress = () => {}) {
     const all = []; const walk = x => { all.push(x); nodes.filter(c => c.parent === x.id).forEach(walk); }; walk(n); let by = '';
     // A table with a category-like column can become themes: one theme per category.
     if (n.db) { const rows = nodes.filter(c => c.parent === n.id); let best = 0; for (const c of n.cols.slice(1)) { const v = rows.map(r => r.props.find(p => p[0] === c)?.[1]).filter(Boolean), u = new Set(v); if (u.size > 1 && u.size <= 15 && v.length >= rows.length / 2 && u.size < v.length && ![...u].some(x => x.length > 30 || /^(yes|no|sim|não)$|\d{4}/i.test(x)) && v.length > best) { best = v.length; by = c; } } }
-    return { id: n.id, title: n.title, db: !!n.db, pages: all.length - (n.db && by ? 1 : 0), by };
+    return { id: n.id, title: n.title, db: !!n.db, skip: !!n.db && n.cols.includes('Membership Type'), pages: all.length - (n.db && by ? 1 : 0), by };
   });
-  return { nodes, roots, files: [...used], bytes: [...used].reduce((s, f) => s + f.size, 0) };
+  return { nodes, roots, files: [...used], bytes: [...used].reduce((s, f) => s + f.size, 0), texts: md.length + csv.length };
 }
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', avif: 'image/avif', pdf: 'application/pdf' };
-/** Saves the plan. `choice[rootId]` is '' (skip), 'by', a theme id, or 'new:Name'. */
-export async function run(p, choice, { S, mutate, upload, uid, settle, progress, withFiles }) {
-  const themes = new Map(S().themes.map(t => [norm(t.name), t.id])), made = { pages: 0, files: 0, failed: [] };
-  const theme = name => { const k = norm(name); if (!themes.has(k)) { const id = uid(); themes.set(k, id); mutate({ op: 'theme.save', theme: id, set: { name, color: themes.size % 6, icon: 'folder' } }); } return themes.get(k); };
+/** Saves the plan. `choice[rootId]` is '' (skip), 'keep' (sort later), 'i:<initiative>' or 'p:<project>'. */
+export async function run(p, choice, { S, mutate, upload, settle, progress, withFiles }) {
+  const made = { pages: 0, files: 0, failed: [] };
   const url = new Map(), total = p.nodes.length;
   const save = async (n, set) => {
     let body = n.body || '';
@@ -91,9 +94,9 @@ export async function run(p, choice, { S, mutate, upload, uid, settle, progress,
   };
   for (const r of p.roots) {
     const c = choice[r.id]; if (!c) continue; const root = p.nodes.find(n => n.id === r.id), kids = id => p.nodes.filter(n => n.parent === id);
-    const walk = async (n, parent, th) => { if (S().pages.some(x => x.id === n.id)) { progress(++made.pages, total); } else await save(n, parent ? { parent_id: parent } : { theme_id: th }); for (const k of kids(n.id)) await walk(k, n.id, th); };
-    if (c === 'by') for (const k of kids(root.id)) await walk({ ...k, props: k.props.filter(x => x[0] !== r.by) }, '', theme(k.props.find(x => x[0] === r.by)?.[1] || root.title));
-    else await walk(root, '', c.startsWith('new:') ? theme(c.slice(4)) : c);
+    const place = c[0] === 'i' ? { initiative_id: c.slice(2) } : c[0] === 'p' ? { project_id: c.slice(2) } : {};
+    const walk = async (n, parent) => { if (S().pages.some(x => x.id === n.id)) progress(++made.pages, total); else await save(n, parent ? { parent_id: parent } : place); for (const k of kids(n.id)) await walk(k, n.id); };
+    if (r.by) for (const k of kids(root.id)) await walk(k, ''); else await walk(root, ''); // a table of notes becomes separate pages, each keeping its category as a field
   }
   await settle(); return made;
 }

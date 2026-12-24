@@ -38,6 +38,8 @@ export function tidy(md) {
   }
   return out.join('\n');
 }
+/** Shortens text without splitting an emoji in half. */
+export const cut = (s, n) => String(s ?? '').slice(0, n).replace(/[\ud800-\udbff]$/, '');
 export const plain = md => String(md ?? '').replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\((?:[^()]|\([^()]*\))*\)/g, '$1').replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, '$1').replace(/^\s*(#{1,6} |> ?|[-*+] (\[[ xX]\] )?|\d+[.)] |\|[\s:|-]+\|$|-{3,}$)/gm, '').replace(/[*`~|]/g, '').replace(/\s+/g, ' ').trim();
 const INLINE = /!\[([^\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\[\[([^\]|\n]+)(\|[^\]\n]+)?\]\]|(`[^`\n]+`)|(\*\*(?=\S).+?\*\*)|(~~(?=\S).+?~~)|(\*(?=[^\s*])[^*\n]+\*)|(https?:\/\/[^\s<>]+[^\s<>.,;:!?)])/g;
 /** Styles a line without changing its text: the Markdown signs stay in place and are hidden while you're not on the line. */
