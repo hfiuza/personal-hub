@@ -162,7 +162,7 @@ export async function hook(req, env, ctx) {
 export async function connect(env, id) {
   id = String(id || '').trim(); if (!id || id.length > 300) throw new UserError('Paste the calendar ID from Google Calendar settings');
   const r = await api(env, 'GET', P(id) + '?maxResults=1');
-  if (r.status === 404 || r.status === 403) throw new UserError(r.reason === 'accessNotConfigured' ? 'Turn on the Google Calendar API in your Google Cloud project first' : `Google can't open that calendar. Share it with ${robot(env).client_email} and allow "Make changes to events".`);
+  if (r.status === 404 || r.status === 403) throw new UserError(r.reason === 'accessNotConfigured' ? 'The Google Calendar API is still off. Turn it on in Google Cloud (APIs & Services → Library → Google Calendar API), wait a minute and press Connect again.' : `Google won't let the hub open that calendar yet. Check that it is shared with ${robot(env).client_email} (step 2) and that the ID is complete (step 3). If you shared it just now, wait a minute and press Connect again.`);
   if (!r.ok) throw fail(r);
   await run(env, 'INSERT INTO calendars(id,name,role,tz) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET role=?3, dirty=1', id, r.data.summary || id, r.data.accessRole || '', r.data.timeZone || '');
   await bump(env);

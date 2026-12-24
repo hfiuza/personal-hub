@@ -27,8 +27,7 @@ Open the hub and sign in.
 1. In Google Cloud, enable the **Google Calendar API**.
 2. **IAM & Admin → Service Accounts → Create**. No roles are needed. Then **Keys → Add key → JSON**.
 3. In Cloudflare add the secret `GOOGLE_SERVICE_ACCOUNT` with the whole content of that file, then delete the file.
-4. In Google Calendar, open a calendar's **Settings → Share with specific people**, add the robot's address and choose **Make changes to events**. Start with a spare calendar.
-5. In the hub, **Settings → Google Calendar**, paste the calendar ID and connect.
+4. Reload the hub and open **Settings → Google Calendar**. It walks you through sharing a calendar and connecting it. Start with a spare calendar.
 
 ## 4. Todoist
 1. Add the secret `TODOIST_TOKEN` (Todoist: **Settings → Integrations → Developer**).
