@@ -100,7 +100,7 @@ const RUN = {
     const { id, project_order: names, ...set } = a, iid = id ? (await findInitiative(env, id)).id : newId(), ops = !id || Object.keys(set).length ? [{ op: 'initiative.save', initiative: iid, set }] : [];
     if (names?.length) {
       const mine = (await projects(env)).filter(p => p.initiative_id === iid), first = names.map(n => match(mine, n, 'project'));
-      [...new Set([...first, ...mine])].forEach((p, i) => ops.push({ op: 'project.save', project: p.id, set: { sort: (i + 1) * 1000 } }));
+      ops.push({ op: 'project.order', projects: [...new Set([...first, ...mine])].map(p => p.id) });
     }
     if (ops.length) await apply(env, ops);
     return { saved: (await one(env, 'SELECT name, status, target_date FROM initiatives WHERE id=?', iid)) }; },
