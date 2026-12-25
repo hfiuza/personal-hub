@@ -109,6 +109,8 @@ test('Claude connector: approval, tools and undo', async () => {
   assert.equal((await rpc('initialize', { protocolVersion: '2025-06-18' })).protocolVersion, '2025-06-18'); assert.ok((await rpc('tools/list')).tools.length > 10);
   assert.ok((await call('get_overview')).initiatives.some(i => i.name === 'Health' && i.projects[0].name === 'Running'));
   await call('save_initiative', { name: 'Travel' }); await call('save_project', { name: 'Lisbon trip', initiative: 'Travel' });
+  for (const name of ['Beach', 'Andes']) await call('save_project', { name, initiative: 'Travel' });
+  await call('save_initiative', { id: 'Travel', project_order: ['Andes', 'Beach'] }); assert.deepEqual((await call('get_overview')).initiatives.find(i => i.name === 'Travel').projects.map(p => p.name), ['Andes', 'Beach', 'Lisbon trip']);
   const { created: [t] } = await call('create_tasks', { tasks: [{ title: 'Book hotel', project: 'lisbon', due: '2099-02-01 18:00', priority: 2, repeat: 'every week' }] }); assert.deepEqual([t.id, t.due, t.repeat], ['LT-1', '2099-02-01 18:00', 'every week']);
   assert.equal((await call('update_tasks', { tasks: [{ id: 'LT-1', repeat: '', notes: 'Near the river' }] })).updated[0].repeat, undefined);
   assert.equal((await call('complete_tasks', { ids: ['lt-1'] })).completed[0].status, 'done');

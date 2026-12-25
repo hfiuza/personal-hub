@@ -23,7 +23,7 @@ const TOOLS = [
   ['restore', 'Undo a deletion, using the token a delete tool returned.', obj({ token: S('Token from the delete reply') }, ['token']), 'edit'],
   ['add_comment', 'Add a comment to a task.', obj({ id: S('Task ID'), text: S('Comment, Markdown') }, ['id', 'text']), 'add'],
   ['save_project', 'Create a project, or change one when id is given.', obj({ id: S('Existing project name or key; leave out to create'), name: S('Name'), key: S('2 to 6 letters used in task IDs'), initiative: S('Initiative name; empty string removes it'), summary: S('What it is about, Markdown'), status: S('State', { enum: pst }), target_date: S('YYYY-MM-DD'), kind: S('tasks: work to do. knowledge: notes and reference, kept out of task lists', { enum: ['tasks', 'knowledge'] }) }), 'edit'],
-  ['save_initiative', 'Create an initiative (a goal that groups projects), or change one when id is given.', obj({ id: S('Existing initiative name; leave out to create'), name: S('Name'), summary: S('What it is about, Markdown'), status: S('State', { enum: pst }), target_date: S('YYYY-MM-DD') }), 'edit'],
+  ['save_initiative', 'Create an initiative (a goal that groups projects), or change one when id is given.', obj({ id: S('Existing initiative name; leave out to create'), name: S('Name'), summary: S('What it is about, Markdown'), status: S('State', { enum: pst }), target_date: S('YYYY-MM-DD'), project_order: L({ type: 'string' }, 'Its projects by name or key, in the order to show them. Projects left out come after these') }), 'edit'],
   ['delete_project', 'Delete a project and its tasks. The reply says how to undo. Only when the user asks to delete; prefer status "archived".', obj({ id: S('Project name or key') }, ['id']), 'delete'],
   ['delete_initiative', 'Delete an initiative. Its projects stay. Only when the user asks to delete.', obj({ id: S('Initiative name') }, ['id']), 'delete'],
   ['list_pages', 'Pages (trips, people, notes) without their text. A page belongs to an initiative or to one of its projects; subpages follow their parent. Filters combine.', obj({ initiative: S('Initiative name: its own pages and those of its projects'), project: S('Project name or key'), unplaced: { type: 'boolean', description: 'Only pages that are in no initiative or project yet' }, theme: S('Theme name'), tag: S('Tag'), parent: S('Page id or title: only its subpages') }), 'read'],
@@ -96,7 +96,14 @@ const RUN = {
   async restore(env, a) { const [k, id] = String(a.token).split(':'); if (!['task', 'project', 'initiative', 'page'].includes(k) || !id) bad('Unknown token'); await apply(env, [{ op: k + '.restore', [k]: id }]); return { restored: true }; },
   async add_comment(env, a) { const t = await findTask(env, a.id); await apply(env, [{ op: 'comment.save', task: t.id, comment: newId(), body: a.text }]); return { added: true }; },
   async save_project(env, a) { const { id, initiative, ...set } = a, old = id ? await findProject(env, id) : null, pid = old?.id || newId(); if (initiative !== undefined) set.initiative_id = initiative ? (await findInitiative(env, initiative)).id : ''; if (!old && (await projects(env)).some(p => norm(p.name) === norm(set.name))) bad(`There is already a project called "${set.name}"`); await apply(env, [{ op: 'project.save', project: pid, set }]); const p = (await projects(env)).find(x => x.id === pid); return { saved: { key: p.key, name: p.name, status: p.status, initiative: p.initiative || undefined, target_date: p.target_date || undefined } }; },
-  async save_initiative(env, a) { const { id, ...set } = a, iid = id ? (await findInitiative(env, id)).id : newId(); await apply(env, [{ op: 'initiative.save', initiative: iid, set }]); return { saved: (await one(env, 'SELECT name, status, target_date FROM initiatives WHERE id=?', iid)) }; },
+  async save_initiative(env, a) {
+    const { id, project_order: names, ...set } = a, iid = id ? (await findInitiative(env, id)).id : newId(), ops = !id || Object.keys(set).length ? [{ op: 'initiative.save', initiative: iid, set }] : [];
+    if (names?.length) {
+      const mine = (await projects(env)).filter(p => p.initiative_id === iid), first = names.map(n => match(mine, n, 'project'));
+      [...new Set([...first, ...mine])].forEach((p, i) => ops.push({ op: 'project.save', project: p.id, set: { sort: (i + 1) * 1000 } }));
+    }
+    if (ops.length) await apply(env, ops);
+    return { saved: (await one(env, 'SELECT name, status, target_date FROM initiatives WHERE id=?', iid)) }; },
   async delete_project(env, a) { const p = await findProject(env, a.id); await apply(env, [{ op: 'project.delete', project: p.id }]); return { deleted: p.name, undo_token: 'project:' + p.id }; },
   async delete_initiative(env, a) { const i = await findInitiative(env, a.id); await apply(env, [{ op: 'initiative.delete', initiative: i.id }]); return { deleted: i.name, undo_token: 'initiative:' + i.id }; },
   async list_pages(env, a) {
