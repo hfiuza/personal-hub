@@ -75,7 +75,7 @@ const OPS = {
     f.updated_at = now;
     await (old ? update(env, 'projects', op.project, f) : insert(env, 'projects', { sort: now, ...f, id: op.project })).run();
   },
-  // One query however many projects there are: saving them one by one passes the free plan's limit.
+  // One query however many projects there are: the free plan limits queries per request.
   async 'project.order'(env, op, now) { await run(env, 'UPDATE projects SET sort=(j.key+1)*1000, updated_at=?2 FROM json_each(?1) j WHERE projects.id=j.value', strings(500, 64)(op.projects), now); },
   async 'project.delete'(env, op, now) {
     if (op.project === 'inbox') bad('The Inbox cannot be deleted');
