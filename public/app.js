@@ -185,7 +185,7 @@ const wide = () => matchMedia('(min-width:900px)').matches;
 function draw() {
   const root = $('root');
   if (!S || net.signedOut) {
-    root.innerHTML = `<main class="login"><h1>Hub</h1><p>${net.signedOut ? 'Your tasks, projects and calendar in one private place.' : net.online ? 'Loading…' : 'Connect to the internet to open the hub for the first time.'}</p>${net.signedOut ? `<a class="btn main" href="/auth/login">Sign in with Google</a>${waiting() ? `<p>${waiting()} changes are waiting and will be sent after you sign in.</p>` : ''}` : ''}</main>`; return;
+    root.innerHTML = `<main class="login"><h1>Hub</h1><p>${net.signedOut ? 'Your tasks, projects and calendar in one private place.' : net.online ? 'Loading…' : 'Connect to the internet to open the hub for the first time.'}</p>${net.signedOut ? `<a class="btn main" href="/auth/login?next=${encodeURIComponent('/' + location.hash)}">Sign in with Google</a>${waiting() ? `<p>${waiting()} changes are waiting and will be sent after you sign in.</p>` : ''}` : ''}</main>`; return;
   }
   if (!$('main')) root.innerHTML = `<nav id="side" aria-label="Sections"></nav>${SB.grab}<div id="main"><div id="add"><form data-form="quick"><button type="button" id="burger" data-a="nav" aria-label="Open sidebar">☰</button><input id="q" autocomplete="off" aria-label="Quick add"><select id="qp" aria-label="Project"></select><select id="qk" aria-label="Type"><option value="">Task</option><option value="e">Event</option></select><button class="btn main">Add</button></form><div id="hint"></div></div><main id="view"></main></div><nav id="tabs" aria-label="Main"></nav>`;
   const cur = id => route === id ? 'aria-current="page"' : '', n = f => S.tasks.filter(t => isOpen(t) && f(t)).length, t0 = today();
@@ -212,7 +212,7 @@ function hint() {
 }
 const MOVED = { tasks: 'tree', projects: 'tree', pages: 'tree' }; // screens that became part of the overview
 function go(to, replace) { to = MOVED[to] || to; PG.flush(); PG.closeMenu(); if (to !== route) lib.libq = ''; route = to; sel = ''; $('root').classList.remove('nav'); if (location.hash.slice(1) !== to) history[replace ? 'replaceState' : 'pushState'](null, '', '#' + to); if (to === 'calendar' && $('qk')) $('qk').value = 'e'; else if ($('qk')) $('qk').value = ''; if (to === 'settings') setup = null; draw(); if ($('main')) $('main').scrollTop = 0; }
-function fromHash() { PG.flush(); PG.closeMenu(); const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('task-')) { go('today', true); return openTask(h.slice(5)); } if (h === 'new') { go('today', true); return $('q')?.focus(); } route = MOVED[h] || (VIEW[h] || /^[pint]-/.test(h) ? h : 'today'); draw(); }
+function fromHash() { PG.flush(); PG.closeMenu(); const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('task-')) { go('today', true); return openTask(h.slice(5)); } if (h === 'new') { go('today', true); return $('q')?.focus(); } route = MOVED[h] || (VIEW[h] || /^[pint]-/.test(h) ? h : 'today'); draw(); if (S && h.startsWith('n-') && !S.pages.some(p => p.id === h.slice(2))) refresh(); }
 
 /* ---- side panel ---- */
 const panel = html => { const p = $('panel'); p.innerHTML = html; if (!p.open) p.showModal(); };

@@ -179,3 +179,14 @@ test('pages live in an initiative or in one of its projects', async () => {
   assert.ok(!(await st()).tasks.some(x => /Endgames|Pawns/.test(x.title)));
 });
 test('signing out ends the session', async () => { assert.equal((await post('logout', {})).status, 204); assert.equal((await req('/api/state')).status, 401); });
+test('a page has a link that opens it, also after signing in', async () => {
+  cookie = (await login()).headers.getSetCookie().map(x => x.split(';')[0]).find(x => x.startsWith('__Host-hub='));
+  const { all } = await import('./mcp-client.js'), call = await all(base, cookie), { saved: p } = await call('save_page', { title: 'Linked page' }), link = `${base}/#n-${p.id}`;
+  assert.equal(p.link, link); assert.equal((await call('get_page', { id: p.id })).link, link); assert.equal((await call('search', { query: 'Linked page' })).pages[0].link, link);
+  const back = async next => {
+    const a = await fetch(`${base}/auth/login?next=${encodeURIComponent(next)}`, { redirect: 'manual' }), u = new URL(a.headers.get('location')); g.nonce = u.searchParams.get('nonce');
+    return (await fetch(`${base}/auth/callback?code=x&state=${u.searchParams.get('state')}`, { redirect: 'manual', headers: { cookie: a.headers.get('set-cookie').split(';')[0] } })).headers.get('location');
+  };
+  assert.equal(await back('/#n-' + p.id), '/#n-' + p.id);
+  for (const bad of ['//evil.example', '/#n-1\n//evil', 'https://evil.example/#n-1', '/\\evil.example']) assert.equal(await back(bad), '/');
+});

@@ -23,7 +23,7 @@ export async function login(req, env, drive) {
   if (missing.length) return page(`Setup isn't finished. Add these secrets in Cloudflare: ${missing.join(', ')}.`, 503);
   const next = url.searchParams.get('next') || '/', state = random(), nonce = random(), verifier = random(48);
   const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: url.origin + '/auth/callback', response_type: 'code', scope: 'openid email' + (drive ? ' https://www.googleapis.com/auth/drive.file' : ''), state, nonce, code_challenge: await sha(verifier), code_challenge_method: 'S256', ...(drive ? { prompt: 'consent', access_type: 'offline', login_hint: env.ALLOWED_EMAIL } : { prompt: 'select_account' }) });
-  return new Response(null, { status: 302, headers: { location: `${googleOAuth(env).auth}?${q}`, 'set-cookie': set('__Host-login', b64(new TextEncoder().encode(JSON.stringify({ state, nonce, verifier, drive: !!drive, next: /^\/(authorize\?|$)/.test(next) ? next : '/' }))), 600), 'cache-control': 'no-store' } });
+  return new Response(null, { status: 302, headers: { location: `${googleOAuth(env).auth}?${q}`, 'set-cookie': set('__Host-login', b64(new TextEncoder().encode(JSON.stringify({ state, nonce, verifier, drive: !!drive, next: /^\/(authorize\?|$|#[\w-]+$)/.test(next) ? next : '/' }))), 600), 'cache-control': 'no-store' } });
 }
 export async function callback(req, env) {
   const url = new URL(req.url);
