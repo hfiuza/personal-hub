@@ -330,6 +330,8 @@ const FORM = {
   tz: () => { mutate({ op: 'settings.save', tz: $('tz').value.trim() }); toast('Saved'); },
 };
 let wasIn = null; document.addEventListener('pointerdown', () => { wasIn = document.activeElement?.closest?.('.ln') || null; }, true); // a click on a link opens it, unless you're already writing on that line
+// Writing would start on the way down, redraw the line and move the link away before the click lands. So a press on a link doesn't start it.
+document.addEventListener('mousedown', e => { const l = e.target.closest?.('.ln [data-a]')?.closest('.ln'); if (l && l !== wasIn && !e.button) e.preventDefault(); });
 document.addEventListener('click', e => {
   if (!e.target.closest('#lm,.grip')) PG.closeMenu();
   const o = e.target.closest('[data-opt]'); if (o) return choose(+o.dataset.opt);
