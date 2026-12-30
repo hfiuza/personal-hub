@@ -221,7 +221,7 @@ export function describeRepeat(r) {
       : e +
           (r.md === -1
             ? 'last day'
-            : r.md + ([, 'st', 'nd', 'rd'][r.md % 100 > 10 && r.md % 100 < 14 ? 0 : r.md % 10] || 'th'));
+            : r.md + (['', 'st', 'nd', 'rd'][r.md % 100 > 10 && r.md % 100 < 14 ? 0 : r.md % 10] || 'th'));
   return e + every;
 }
 /** Repeat rule → Google Calendar recurrence line. */

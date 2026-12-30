@@ -1,6 +1,6 @@
 // The app's copy of your data. Changes show at once, wait in a queue, and are sent when there is a connection.
-import { cut, plain } from './md.js';
-import { anchorRepeat, isOpen, localDate, nextDue, syncDates } from './core.js';
+import { localDate } from './core.js';
+import { change } from './local-changes.js';
 const load = k => {
   try {
     return JSON.parse(localStorage.getItem(k));
@@ -19,8 +19,8 @@ export const uid = () => crypto.randomUUID().replaceAll('-', '');
 let base = load('hub-data'),
   queue = load('hub-queue') || [],
   sending = false,
-  listeners = [],
   problem = () => {};
+const listeners = [];
 export let S = null;
 export const net = { online: true, signedOut: false, problem: '' };
 export const waiting = () => queue.length;
@@ -104,171 +104,6 @@ export async function pullBodies() {
   }
 }
 
-function change(s, op) {
-  const set = (list, id, make, f) => {
-    const x = s[list].find(x => x.id === id);
-    x ? Object.assign(x, f) : s[list].push({ id, ...make(), ...f });
-    if ('sort' in f) s[list].sort((a, b) => a.sort - b.sort);
-  };
-  const now = Date.now(),
-    [kind, what] = op.op.split('.');
-  if (what === 'restore' && kind !== 'conflict') {
-    for (const [l, x] of op.back || []) if (!s[l].some(y => y.id === x.id)) s[l].push(x);
-    return;
-  }
-  if (kind === 'task') {
-    const t = s.tasks.find(t => t.id === op.task);
-    if (what === 'save' || what === 'uncomplete') {
-      const f = { ...op.set, updated_at: now };
-      if (t && f.project_id && f.project_id !== t.project_id) f.num = 0;
-      if (f.status) f.done_at = isOpen(f) ? 0 : t?.done_at || now;
-      set(
-        'tasks',
-        op.task,
-        () => ({
-          num: 0,
-          project_id: 'inbox',
-          parent_id: '',
-          title: '',
-          notes: '',
-          status: 'todo',
-          priority: 0,
-          labels: [],
-          section: '',
-          due_date: '',
-          due_time: '',
-          deadline: '',
-          duration: 0,
-          repeat: null,
-          repeat_text: '',
-          remind_before: 0,
-          sort: now,
-          created_at: now,
-          done_at: 0,
-          comments: 0,
-        }),
-        f,
-      );
-      const x = s.tasks.find(t => t.id === op.task);
-      syncDates(x, f);
-      if (!x.due_date) {
-        x.due_time = '';
-        x.repeat = null;
-      } else x.repeat = anchorRepeat(x.repeat, x.due_date);
-      if ('repeat' in f) x.repeat_text = '';
-    } else if (!t) return;
-    else if (what === 'complete' && isOpen(t))
-      t.repeat
-        ? (d =>
-            Object.assign(t, { due_date: d, deadline: d, status: t.status === 'doing' ? 'todo' : t.status }))(
-            nextDue(t.repeat, t.due_date, op.today),
-          )
-        : Object.assign(t, { status: 'done', done_at: now });
-    else if (what === 'skip' && isOpen(t) && t.repeat) {
-      const d = nextDue(t.repeat, t.due_date, op.today);
-      Object.assign(t, { due_date: d, deadline: d, status: t.status === 'doing' ? 'todo' : t.status });
-    } else if (what === 'delete') {
-      const gone = new Set([t.id]);
-      for (let n = 0; n !== gone.size;) {
-        n = gone.size;
-        s.tasks.forEach(x => gone.has(x.parent_id) && gone.add(x.id));
-      }
-      s.tasks = s.tasks.filter(x => !gone.has(x.id));
-    }
-  } else if (kind === 'project') {
-    if (what === 'save')
-      set(
-        'projects',
-        op.project,
-        () => ({
-          key: '…',
-          summary: '',
-          color: 0,
-          status: 'active',
-          target_date: '',
-          initiative_id: '',
-          kind: 'tasks',
-          sort: now,
-        }),
-        op.set,
-      );
-    if (what === 'delete') {
-      s.projects = s.projects.filter(p => p.id !== op.project);
-      s.tasks = s.tasks.filter(t => t.project_id !== op.project);
-    }
-  } else if (kind === 'initiative') {
-    if (what === 'save')
-      set(
-        'initiatives',
-        op.initiative,
-        () => ({ summary: '', color: 0, status: 'active', target_date: '', sort: now }),
-        op.set,
-      );
-    if (what === 'delete') s.initiatives = s.initiatives.filter(p => p.id !== op.initiative);
-  } else if (kind === 'theme') {
-    if (what === 'save') set('themes', op.theme, () => ({ color: 0, icon: 'folder', sort: now }), op.set);
-    if (what === 'delete') s.themes = s.themes.filter(t => t.id !== op.theme);
-  } else if (kind === 'page') {
-    if (what === 'save') {
-      const { body, ...f } = op.set,
-        old = s.pages.find(p => p.id === op.page);
-      if (old && op.fresh) return;
-      if (body !== undefined) f.excerpt = cut(plain(cut(body, 1500)), 160);
-      if (f.parent_id) f.project_id = f.initiative_id = '';
-      else if (f.project_id) f.initiative_id = '';
-      else if (f.initiative_id) f.project_id = '';
-      if (f.parent_id) f.theme_id = s.pages.find(p => p.id === f.parent_id)?.theme_id ?? '';
-      set(
-        'pages',
-        op.page,
-        () => ({
-          theme_id: '',
-          parent_id: '',
-          project_id: '',
-          initiative_id: '',
-          title: '',
-          excerpt: '',
-          tags: [],
-          props: [],
-          pinned: 0,
-          sort: now,
-          rev: 0,
-          body_at: 0,
-          created_at: now,
-        }),
-        { ...f, updated_at: now },
-      );
-      if ('theme_id' in f) for (const x of family(s, op.page)) x.theme_id = f.theme_id;
-    }
-    if (what === 'delete') {
-      const gone = new Set(family(s, op.page).map(p => p.id));
-      s.pages = s.pages.filter(p => !gone.has(p.id));
-    }
-  } else if (kind === 'event') {
-    if (what === 'save') {
-      set(
-        'events',
-        op.event,
-        () => ({ cal: op.cal, location: '', notes: '', series: '', guests: 0, locked: 0, link: '' }),
-        { ...op.set, pending: 'update' },
-      );
-    }
-    if (what === 'delete') s.events = s.events.filter(e => e.id !== op.event || e.cal !== op.cal);
-  } else if (kind === 'conflict') s.conflicts = s.conflicts.filter(c => c.id !== op.conflict);
-  else if (kind === 'settings') s.tz = op.tz;
-  else if (kind === 'comment') {
-    const t = s.tasks.find(t => t.id === op.task);
-    if (t) t.comments += what === 'save' ? 1 : -1;
-  }
-}
-export function family(s, id) {
-  const ids = new Set([id]);
-  for (let n = 0; n !== ids.size;) {
-    n = ids.size;
-    s.pages.forEach(p => ids.has(p.parent_id) && ids.add(p.id));
-  }
-  return s.pages.filter(p => ids.has(p.id));
-}
 function rebuild() {
   S = base && structuredClone(base);
   if (S) {
@@ -285,11 +120,15 @@ function rebuild() {
 }
 rebuild();
 
+/** A repeating task's next date depends on the day it was done or skipped, not the day it was sent. */
+const NEEDS_TODAY = new Set(['task.complete', 'task.skip']);
+
+/** Makes changes: shown at once, then queued and sent. Returns the ops with their ids. */
 export function mutate(...ops) {
   ops = ops.map(o => ({
     id: uid(),
     ...o,
-    ...(o.op === 'task.complete' || o.op === 'task.skip' ? { today: today() } : {}),
+    ...(NEEDS_TODAY.has(o.op) ? { today: today() } : {}),
   }));
   for (const op of ops)
     if (op.op === 'page.save') {
@@ -346,7 +185,9 @@ export async function ask(path, body) {
     throw e.known ? e : new Error('You seem to be offline. Try again when connected.');
   }
 }
-let batch = 5,
+/** The most changes the server takes at once. */
+const MAX_BATCH = 5;
+let batch = MAX_BATCH,
   retry;
 export async function send() {
   if (sending) return;
@@ -357,7 +198,7 @@ export async function send() {
         { results } = await call('ops', { ops: some.map(({ back, ...o }) => o) });
       net.online = true;
       net.problem = '';
-      batch = 5;
+      batch = MAX_BATCH;
       queue = queue.slice(some.length);
       save('hub-queue', queue);
       for (const r of results) if (r.error) problem(r.error);

@@ -289,7 +289,7 @@ test('calendar: repeating events', async () => {
   });
   await sync();
   const list = async () => (await state()).events.filter(e => e.series === 'hdef1');
-  let l = await list();
+  const l = await list();
   assert.equal(l.length, 3);
   assert.equal(await ev('hdef1'), undefined);
   await save(l[0].id, { title: 'Only this one' });

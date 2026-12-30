@@ -57,8 +57,8 @@ export function map(lands, esc) {
   for (let i = 0; i < dry.length; i += 3) rows.push(dry.slice(i, i + 3));
   const tall = l => 128 + Math.min(l.places.length, PER + 1) * STEP;
   let y = 44,
-    out = '',
-    stops = [];
+    out = '';
+  const stops = [];
   const land = (l, x, y0) => {
     const r = seedOf(l.id),
       many = l.places.length > PER + 1,

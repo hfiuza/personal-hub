@@ -76,7 +76,7 @@ test('Notion export', async () => {
     ['Criada em', '1 May'],
     ['Categoria', 'Viagens'],
   ]);
-  assert.match(v.body, /^# Plano\nVoo: 12:40\n- \*\*Livro\*\*\n    Uma nota\n- \[x\] Hotel\n\| Movimento/);
+  assert.match(v.body, /^# Plano\nVoo: 12:40\n- \*\*Livro\*\*\n {4}Uma nota\n- \[x\] Hotel\n\| Movimento/);
   assert.match(v.body, /\[\[Piano class\]\] e \[site\]\(https:\/\/example\.com\/a_\(b\)\)/);
   assert.equal(v.files.length, 1);
   assert.equal((await v.files[0].bytes()).size, v.files[0].size);

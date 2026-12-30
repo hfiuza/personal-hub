@@ -11,12 +11,11 @@ export async function readZip(blob, prefix = '') {
   let e = tail.byteLength - 22;
   while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
   if (e < 0) throw new Error('This is not a .zip file. Use the file exactly as Notion gave it to you.');
-  let n = tail.getUint16(e + 10, true),
-    at = tail.getUint32(e + 16, true),
+  const count = tail.getUint16(e + 10, true);
+  let at = tail.getUint32(e + 16, true),
     size = tail.getUint32(e + 12, true);
-  if (at === 0xffffffff || n === 0xffff) {
+  if (at === 0xffffffff || count === 0xffff) {
     const p = Number(tail.getBigUint64(e - 20 + 8, true)) - T;
-    n = Number(tail.getBigUint64(p + 32, true));
     size = Number(tail.getBigUint64(p + 40, true));
     at = Number(tail.getBigUint64(p + 48, true));
   }
