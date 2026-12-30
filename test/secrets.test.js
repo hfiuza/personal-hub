@@ -8,6 +8,11 @@ test('no keys or personal files in the repository', () => {
     assert.ok(!/(^|\/)\.dev\.vars(?!\.example)|\.pem$|hub-backup-|service-account.*\.json$/.test(f), f);
     if (/\.png$|package-lock/.test(f)) continue;
     const s = readFileSync(f, 'utf8');
-    assert.ok(!/-----BEGIN [A-Z ]*PRIVATE KEY-----\\?n?[A-Za-z0-9+/]{20}|GOCSPX-[\w-]{10}|AIza[\w-]{30}|gh[pousr]_\w{30}|@[a-z0-9-]+\.iam\.gserviceaccount\.com|@gmail\.com/.test(s), `${f} looks like it holds a key or a personal address`);
+    assert.ok(
+      !/-----BEGIN [A-Z ]*PRIVATE KEY-----\\?n?[A-Za-z0-9+/]{20}|GOCSPX-[\w-]{10}|AIza[\w-]{30}|gh[pousr]_\w{30}|@[a-z0-9-]+\.iam\.gserviceaccount\.com|@gmail\.com/.test(
+        s,
+      ),
+      `${f} looks like it holds a key or a personal address`,
+    );
   }
 });

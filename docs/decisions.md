@@ -12,6 +12,7 @@ What was chosen and why. Add a line when something is settled; change it if it i
 | Calendar through a service account | Only calendars shared with it are visible. It cannot invite guests; that is done in Google Calendar |
 | Drive access limited to files the hub made | It never sees the rest of the owner's Drive |
 | No framework, no build step | Fewer parts to break or update |
+| Prettier, ESLint and Chrome tests, for development only | One style, and mistakes found before they go live. Nothing extra reaches the browser |
 | Every change is an op with an id | Works offline, and is safe to send twice |
 | The deadline leads, and a date equals it | One day per task |
 | Initiatives → projects → tasks and pages | Replaced themes as the way to organise |

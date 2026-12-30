@@ -25,8 +25,8 @@ How the owner organises the *content* is private. It is in the hub itself, on th
 
 ## Change something
 1. Edit. There is no build step and no framework.
-2. If a file in `public/` changed, raise the number of `CACHE` in `public/sw.js`. Add a new file to `SHELL` there too.
-3. `npm test`. Read the result before pushing: a push to `main` goes live by itself in about a minute.
+2. If a file in `public/` changed, raise the number of `CACHE` in `public/sw.js`. Add a new file to `SHELL` there too (a test checks this).
+3. `npm run format`, then `npm run check`, and `npm run test:browser` for anything on screen. Read the results before pushing: a push to `main` goes live by itself in about a minute.
 4. For anything visible, look at it in a real browser: wide, phone width and dark. `test/start.js` starts the whole app with pretend Google and Todoist servers.
 5. Push to `main`, then confirm the "Workers Builds" check succeeded: `gh api repos/OWNER/REPO/commits/SHA/check-runs`.
 6. If a rule, a file's job or a decision changed, update the matching page in the same commit. Keep pages short; delete what is no longer true.
