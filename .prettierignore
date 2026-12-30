@@ -1,0 +1,8 @@
+node_modules
+.wrangler
+package-lock.json
+public/*.woff2
+public/font-license.txt
+*.md
+public/index.html
+public/manifest.webmanifest
