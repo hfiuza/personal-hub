@@ -1,13 +1,9 @@
+import { base64url, base64urlText } from './encoding.js';
 // Sign in with Google. Exactly one address is let in: the ALLOWED_EMAIL secret.
 import { one, run } from './db.js';
-import { saveGrant } from './drive.js';
-const b64 = b =>
-  btoa(String.fromCharCode(...new Uint8Array(b)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-export const random = (n = 32) => b64(crypto.getRandomValues(new Uint8Array(n)));
-export const sha = async s => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+import { saveGrant } from './drive/client.js';
+export const random = (n = 32) => base64url(crypto.getRandomValues(new Uint8Array(n)));
+export const sha = async s => base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 const cookie = (req, name) =>
   (req.headers.get('cookie') || '')
     .split(/;\s*/)
@@ -64,16 +60,14 @@ export async function login(req, env, drive) {
       location: `${googleOAuth(env).auth}?${q}`,
       'set-cookie': set(
         '__Host-login',
-        b64(
-          new TextEncoder().encode(
-            JSON.stringify({
-              state,
-              nonce,
-              verifier,
-              drive: !!drive,
-              next: /^\/(authorize\?|$|#[\w-]+$)/.test(next) ? next : '/',
-            }),
-          ),
+        base64urlText(
+          JSON.stringify({
+            state,
+            nonce,
+            verifier,
+            drive: !!drive,
+            next: /^\/(authorize\?|$|#[\w-]+$)/.test(next) ? next : '/',
+          }),
         ),
         600,
       ),

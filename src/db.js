@@ -95,4 +95,3 @@ export function upsert(env, table, cols, rows, key, extra = '') {
   ).bind(JSON.stringify(rows));
 }
 export const newId = () => crypto.randomUUID().replaceAll('-', '');
-export class UserError extends Error {}

@@ -1,4 +1,4 @@
-import {
+import { DAY, HOUR,
   addDays,
   describeRepeat,
   isOpen,
@@ -236,11 +236,11 @@ function quick(text, event) {
 function span(d, t, endT, endD) {
   if (!t) return { all_day: true, start: d, end: addDays(endD && endD > d ? endD : d, 1) };
   const s = zonedToUtc(d, t, tz()),
-    e = endT ? zonedToUtc(endD || d, endT, tz()) : s + 36e5;
+    e = endT ? zonedToUtc(endD || d, endT, tz()) : s + HOUR;
   return {
     all_day: false,
     start: new Date(s).toISOString(),
-    end: new Date(e <= s ? e + 864e5 : e).toISOString(),
+    end: new Date(e <= s ? e + DAY : e).toISOString(),
     tz: tz(),
   };
 }
@@ -1816,6 +1816,6 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 setInterval(renew, 5000);
-setInterval(newer, 36e5);
+setInterval(newer, HOUR);
 fromHash();
 refresh();

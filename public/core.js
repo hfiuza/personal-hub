@@ -33,6 +33,10 @@ export const norm = s =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
+export const MINUTE = 60_000;
+export const HOUR = 60 * MINUTE;
+export const DAY = 24 * HOUR;
+
 /* ---- calendar dates as plain YYYY-MM-DD strings ---- */
 const utc = d => new Date(d + 'T00:00:00Z');
 const dateOf = d => (isNaN(d) ? '' : d.toISOString().slice(0, 10));
@@ -180,7 +184,7 @@ export function nextDue(r, due, today) {
       if (
         d > floor &&
         r.wd.includes(weekday(d)) &&
-        Math.round((Date.parse(monday(d)) - w0) / 6048e5) % n === 0
+        Math.round((Date.parse(monday(d)) - w0) / (7 * DAY)) % n === 0
       )
         return d;
     }
@@ -195,6 +199,11 @@ export function nextDue(r, due, today) {
     if (d > floor) return d;
   }
   return addDays(today, 1);
+}
+/** What changes when a repeating task moves on to its next date, whether it was done or skipped. */
+export function moveOn(task, today) {
+  const next = nextDue(task.repeat, task.due_date, today);
+  return { due_date: next, deadline: next, status: task.status === 'doing' ? 'todo' : task.status };
 }
 const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function describeRepeat(r) {

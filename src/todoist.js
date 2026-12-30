@@ -1,6 +1,9 @@
 // One-time import from Todoist. Runs in small steps because the free plan allows little work per request.
 // Rows are only ever added, so running it again is safe and never undoes edits made in the hub.
 import {
+  DAY,
+  HOUR,
+  MINUTE,
   anchorRepeat,
   isTime,
   localDate,
@@ -9,7 +12,8 @@ import {
   parseRepeat,
   zonedToUtc,
 } from '../public/core.js';
-import { all, bump, kvGet, kvSet, one, run, timezone, UserError } from './db.js';
+import { all, bump, kvGet, kvSet, one, run, timezone } from './db.js';
+import { UserError } from './errors.js';
 const STEPS = ['projects', 'archived', 'tasks', 'completed', 'comments', 'finish'];
 async function api(env, path, form) {
   const r = await fetch(
@@ -106,7 +110,7 @@ function task(t, s, tz) {
     rule = t.due?.is_recurring ? anchorRepeat(parseRepeat(t.due.string), d.due_date) : null,
     done = !!(t.checked || t.completed_at),
     before = s.reminders[t.id] ?? 0;
-  const at = d.due_time && !done ? zonedToUtc(d.due_date, d.due_time, tz) - before * 6e4 : 0,
+  const at = d.due_time && !done ? zonedToUtc(d.due_date, d.due_time, tz) - before * MINUTE : 0,
     dur = t.duration;
   return {
     id: 't' + t.id,
@@ -125,7 +129,7 @@ function task(t, s, tz) {
     repeat_text: t.due?.is_recurring && !rule ? t.due.string || 'repeats' : '',
     remind_before: before,
     remind_at: at,
-    reminded_at: at && at < Date.now() ? Date.now() - 36e5 : 0,
+    reminded_at: at && at < Date.now() ? Date.now() - HOUR : 0,
     sort: t.child_order || 0,
     created_at: Date.parse(t.added_at) || Date.now(),
     updated_at: Date.now(),
@@ -184,7 +188,7 @@ export async function importStep(env, restart) {
       sync_token: '*',
       resource_types: JSON.stringify(['user', 'projects', 'sections', 'reminders']),
     });
-    s.joined = Date.parse(d.user?.joined_at) || Date.now() - 15 * 365 * 864e5;
+    s.joined = Date.parse(d.user?.joined_at) || Date.now() - 15 * 365 * DAY;
     for (const x of d.sections || []) s.sections[x.id] = x.name;
     for (const x of d.reminders || [])
       if (x.type === 'relative' && x.minute_offset != null)
@@ -197,7 +201,7 @@ export async function importStep(env, restart) {
     (s.cursor = d.next_cursor || '') || next();
   } else if (s.step === 'tasks' || s.step === 'completed') {
     const open = s.step === 'tasks',
-      since = Math.max(s.joined, s.until - 85 * 864e5),
+      since = Math.max(s.joined, s.until - 85 * DAY),
       iso = v => new Date(v).toISOString().slice(0, 19) + 'Z';
     const d = await api(
       env,
