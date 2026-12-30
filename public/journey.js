@@ -41,14 +41,18 @@ export function totals(days, { from = '', to = '9999', project = '' } = {}) {
   return { ...t, leagues: t.done + t.ontime };
 }
 
-/** Every week since the start, with its tasks and the leagues reached by its end. */
+/**
+ * Every week from the one that holds `start`. A week counts all its days, but `leagues`, the length of
+ * the road by its end, only grows from `start` on.
+ */
 export function weeks(days, start, today) {
   const list = [];
   let leagues = 0;
   for (let from = weekStart(start); from <= today; from = addDays(from, 7)) {
-    const t = totals(days, { from, to: addDays(from, 6) });
-    leagues += t.leagues;
-    list.push({ from, to: addDays(from, 6), done: t.done, met: t.done >= WEEK_GOAL, leagues });
+    const to = addDays(from, 6),
+      { done } = totals(days, { from, to });
+    leagues += totals(days, { from: from < start ? start : from, to }).leagues;
+    list.push({ from, to, done, met: done >= WEEK_GOAL, leagues });
   }
   return list;
 }

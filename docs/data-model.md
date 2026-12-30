@@ -32,7 +32,7 @@
 
 ## The Journey
 - 1 league for each task done, 1 more if it was done by its deadline. Creating and skipping earn nothing, and nothing is ever taken away for a missed week.
-- It counts from the day in `kv.journey_start`, set when its database step ran. Deleted tasks and knowledge projects don't count, so archive a finished project instead of deleting it.
+- The long road counts from the day in `kv.journey_start`, set when its database step ran. A week or a month always counts all its days, also those before that. Deleted tasks and knowledge projects don't count, so archive a finished project instead of deleting it.
 - The week starts on Sunday with a goal of 10; the month on the 1st with 10 a week for its days. The numbers are at the top of `public/journey.js`.
 
 ## Limits

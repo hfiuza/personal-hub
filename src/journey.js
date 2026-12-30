@@ -1,5 +1,6 @@
-// What the Journey is drawn from: tasks done and added per day and project, since the road began.
+// What the Journey is drawn from: tasks done and added, per day and project.
 import { MINUTE, localDate, localTime, zonedToUtc } from '../public/core.js';
+import { monthStart, weekStart } from '../public/journey.js';
 import { all, kvGet, timezone } from './db.js';
 
 /**
@@ -38,7 +39,10 @@ WITH ${COUNTED}, x AS (
 )
 SELECT * FROM x WHERE day BETWEEN ?3 AND ?4 AND (?5='' OR project=?5) ORDER BY at DESC LIMIT 300`;
 
-/** The first day of the road, that moment, and today's distance from UTC. */
+/**
+ * `start` is where the long road begins. Weeks and months count from their own first day, so the first
+ * ones need the days before it too: `since` is the start of the week that holds the 1st of that month.
+ */
 async function clock(env) {
   const tz = await timezone(env),
     now = Date.now(),
@@ -46,7 +50,7 @@ async function clock(env) {
     here = Date.parse(`${localDate(tz, now)}T${localTime(tz, now)}:00Z`);
   return {
     start,
-    since: zonedToUtc(start, '00:00', tz),
+    since: zonedToUtc(weekStart(monthStart(start)), '00:00', tz),
     offset: here - Math.floor(now / MINUTE) * MINUTE,
   };
 }

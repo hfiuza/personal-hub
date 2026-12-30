@@ -4,6 +4,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { totals, weekStart } from '../../public/journey.js';
 import { g } from '../mock.js';
 import { start } from '../start.js';
 
@@ -180,24 +181,23 @@ for (const [device, options] of Object.entries(DEVICES)) {
     await page.waitForFunction(n => document.querySelectorAll('.strip .on').length === n + 1, before);
     await press('.strip');
     await page.waitForSelector('h1:text("The Journey")');
-    // the marker counts everything up to today, and says so
-    const { start: first } = await api('journey');
+    // the week and the month count from their first day, also when the long road began later
+    const { start: today } = await api('journey');
+    const first = [today.slice(0, 8) + '01', weekStart(today)];
     const day = (n, done) => ({ day: n, project: 'inbox', done, ontime: 0, closed: done, added: 0 });
-    await page.route('**/api/journey', route =>
-      route.fulfill({
-        json: { v: 'test', start: '2020-01-01', days: [day('2020-01-01', 4), day(first, 1)] },
-      }),
-    );
-    await page.evaluate(() => localStorage.removeItem('hub-journey'));
+    const days = [...first.map(d => day(d, 4)), day(today, 1)];
+    await page.route('**/api/journey', route => route.fulfill({ json: { v: 'test', start: today, days } }));
+    await page.evaluate(() => localStorage.clear());
     await page.reload();
     await page.waitForSelector('.road-map');
+    const sum = from => totals(days, { from }).leagues;
     for (const [period, words] of [
-      ['week', 'Up to today: 1'],
-      ['month', 'Up to today: 1'],
-      ['all', 'Up to today: 5 leagues'],
+      ['month', `Up to today: ${sum(first[0])}`],
+      ['week', `Up to today: ${sum(first[1])}`],
+      ['all', `Up to today: ${sum(today)} league`],
     ]) {
       await press(`[data-a=period][data-id=${period}]`);
-      assert.equal(await page.textContent('.road-map .you text'), words, period);
+      assert.ok((await page.textContent('.road-map .you text')).startsWith(words), period);
     }
     await page.unroute('**/api/journey');
     await page.reload();
@@ -205,6 +205,10 @@ for (const [device, options] of Object.entries(DEVICES)) {
     for (const period of ['month', 'all', 'week']) {
       await press(`[data-a=period][data-id=${period}]`);
       assert.equal(await page.locator('.road-map .walked').count(), 1, period);
+      if (period !== 'all') {
+        const onMap = (await page.textContent('.road-map .you text')).match(/\d+/)[0];
+        await page.waitForFunction(n => document.querySelectorAll('.scroll .done').length === +n, onMap);
+      }
       assert.ok(!/NaN|undefined/.test(await page.innerHTML('#view')), period);
     }
     // the tasks behind it: due ones can be finished right there, and are then crossed out

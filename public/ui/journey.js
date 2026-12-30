@@ -22,7 +22,7 @@ import { ui } from './state.js';
 const PERIODS = { week: 'This week', month: 'This month', all: 'So far' };
 
 /* The totals come from the server, because the app only holds the latest finished tasks. */
-const SAVED = 'hub-journey';
+const SAVED = 'hub-journey-2'; // a new name whenever the reply changes meaning
 let data = null,
   loading = false;
 try {
@@ -122,7 +122,7 @@ function monthRoad(t0, from) {
       { f: goal / end, fire: done >= goal, label: `Month’s goal: ${goal}` },
       { f: 0, label: short(from) },
     ];
-  for (const w of weeks(data.days, data.start, t0))
+  for (const w of weeks(data.days, from, t0))
     if (w.to >= from && w.to < t0 && w.done) {
       const n = totals(data.days, { from, to: w.to }).done;
       if (n) marks.push({ f: n / end, fire: w.met, label: `Up to ${short(w.to)}: ${n}` });
@@ -136,7 +136,7 @@ function monthRoad(t0, from) {
   };
 }
 function longRoad(t0) {
-  const { leagues } = totals(data.days),
+  const { leagues } = totals(data.days, { from: data.start }),
     base = Math.floor(leagues / STRETCH) * STRETCH,
     at = n => (n - base) / STRETCH,
     marks = [base, base + STAGE, base + STRETCH].map(n => ({
@@ -154,9 +154,11 @@ function longRoad(t0) {
     note: `1 league for each task, and 1 more if it was done by its deadline. ${placeAt((Math.floor(leagues / STAGE) + 1) * STAGE)} is ${count(STAGE - (leagues % STAGE), 'league')} away. A campfire marks a week that met its goal.`,
   };
 }
+/** A project's road begins with the long one, or with the period when that began earlier. */
+const sofar = r => (r.from < data.start ? r.from : data.start);
 /** How far one project is: what is done, against what is still open. Without one-time tasks open, its road has no end. */
 function projectLine(p, r) {
-  const all = totals(data.days, { project: p.id }),
+  const all = totals(data.days, { from: sofar(r), project: p.id }),
     now = totals(data.days, { ...r, project: p.id }),
     open = S.tasks.filter(t => t.project_id === p.id && isOpen(t) && !t.repeat).length,
     to = open ? all.done / (all.done + open) : all.done ? 0.85 : 0;
@@ -200,7 +202,7 @@ export function journeyView() {
       .map(p => ({
         p,
         now: totals(data.days, { ...r, project: p.id }),
-        all: totals(data.days, { project: p.id }),
+        all: totals(data.days, { from: sofar(r), project: p.id }),
       }))
       .sort((a, b) => b.now.done - a.now.done || b.all.done - a.all.done),
     moving = list.filter(x => x.all.done || x.p === chosen),
@@ -222,7 +224,7 @@ export function journeyStrip() {
   load();
   if (!data) return '';
   const { done } = totals(data.days, { from: weekStart(today()) }),
-    { leagues } = totals(data.days);
+    { leagues } = totals(data.days, { from: data.start });
   return `<button class="strip" data-a="go" data-id="journey"><span class="feet" aria-hidden="true">${[...Array(WEEK_GOAL)].map((_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span><span>${done} of ${WEEK_GOAL} this week</span><small>${count(leagues, 'league')}</small></button>`;
 }
 export const hasRoad = p => p.id !== 'inbox' && isWork({ project_id: p.id });

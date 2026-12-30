@@ -47,6 +47,14 @@ test('a campfire is a week that met its goal, and a missed week takes nothing aw
     ],
   );
 });
+test('the first week counts all its days, but the road only grows from the start', () => {
+  const [week] = weeks(
+    [row('2027-01-04', 'a', 6, 6), row('2027-01-07', 'a', 5, 1)],
+    '2027-01-06',
+    '2027-01-08',
+  );
+  assert.deepEqual([week.done, week.met, week.leagues], [11, true, 6]);
+});
 test('every place on the road has a name', () => {
   for (let n = 50; n <= 5000; n += 50) assert.ok(placeAt(n), n);
   assert.notEqual(placeAt(50), placeAt(100));

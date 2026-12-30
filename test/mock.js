@@ -1,5 +1,8 @@
 // Pretend Google and Todoist servers with invented data, so tests never touch a real account.
 import http from 'node:http';
+const first = new Date().toISOString().slice(0, 8) + '01T12:00:00Z';
+/** The finished Todoist task was done on the 1st of this month, or an hour ago if that is still to come. */
+export const finishedAt = Date.parse(first) < Date.now() ? first : new Date(Date.now() - 36e5).toISOString();
 export const g = {
   email: 'owner@example.com',
   events: new Map(),
@@ -104,7 +107,7 @@ export const server = http.createServer(async (req, res) => {
         next_cursor: c + 100 < tasks.length ? String(c + 100) : null,
       });
     if (t === '/tasks/completed/by_completion_date') {
-      const at = '2026-08-01T12:00:00Z',
+      const at = finishedAt,
         hit = q.get('since') <= at && q.get('until') > at;
       return json(res, {
         items: hit

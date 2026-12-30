@@ -1,7 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { g, put } from './mock.js';
+import { finishedAt, g, put } from './mock.js';
 import { start } from './start.js';
 let hub,
   base,
@@ -224,6 +224,16 @@ test('Todoist import is complete and safe to run again', async () => {
   s = await state();
   assert.equal(s.tasks.find(t => t.id === 'ta2').title, 'Edited in the hub');
   assert.ok(!s.tasks.some(t => t.id === 'ta4'));
+});
+test('the Journey also has the days of this month before the road began', async () => {
+  const day = finishedAt.slice(0, 10),
+    { days } = await (await req('/api/journey')).json(),
+    list = await (await req(`/api/journey/tasks?from=${day}&to=${day}&project=`)).json();
+  assert.ok(list.some(x => x.title === 'Finished thing'));
+  assert.equal(
+    days.filter(d => d.day === day).reduce((n, d) => n + d.done, 0),
+    list.length,
+  );
 });
 const at = (d, h) => ({ dateTime: `${d}T${h}:00Z`, timeZone: 'America/Sao_Paulo' }),
   day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
