@@ -287,7 +287,7 @@ export const forms = {
   ptask: () => {
     const p = page(editor.page.id),
       r = parseQuick($('ptq').value, app.today(), S.projects);
-    if (!r.title) return;
+    if (!r.title) return $('ptq').focus();
     $('ptq').value = '';
     mutate({
       op: 'task.save',

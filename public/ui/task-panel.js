@@ -172,16 +172,14 @@ export const taskActions = {
 
 export const taskForms = {
   quick: () => {
-    const v = $('q').value.trim();
-    if (!v) return;
-    $('q').value = '';
-    quick(v, $('qk').value);
+    if (quick($('q').value.trim(), $('qk').value)) $('q').value = '';
+    else $('q').focus();
     hint();
   },
   sub: f => {
     const id = f.closest('[data-task]').dataset.task,
       r = parseQuick($('subq').value, today(), live());
-    if (!r.title) return;
+    if (!r.title) return $('subq').focus();
     mutate({ op: 'task.save', task: uid(), set: { ...r, parent_id: id, project_id: taskBy(id).project_id } });
     openTask(id);
     $('subq').focus();

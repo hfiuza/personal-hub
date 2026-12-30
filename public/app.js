@@ -360,6 +360,8 @@ setInterval(renew, 5000);
 
 setInterval(newer, HOUR);
 
+const hadData = !!S;
 fromHash();
-
-refresh();
+refresh().then(() => {
+  if (!hadData && S) fromHash();
+});

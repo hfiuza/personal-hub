@@ -68,22 +68,30 @@ export function removeTask(id) {
   toast('Deleted', () => mutate({ op: 'task.restore', task: id, back: gone }));
 }
 
+/** Adds what was typed as a task or an event. Returns whether it was added, so the text is kept if not. */
 export function quick(text, event) {
   const cur = ui.route.startsWith('p-') ? ui.route.slice(2) : 'inbox',
     r = parseQuick(text, today(), live());
-  if (!r.title) return toast('Add a title too');
+  if (!r.title) {
+    toast(text ? 'Add a title too' : 'Write it in the box first, then press Add');
+    return false;
+  }
   if (event) {
     const cal = S.calendars.find(c => ['owner', 'writer'].includes(c.role)) || S.calendars[0];
-    if (!cal) return toast('Connect a calendar in Settings first');
+    if (!cal) {
+      toast('Connect a calendar in Settings first, or choose Task');
+      return false;
+    }
     const d = r.due_date || today(),
       set = { title: r.title, ...span(d, r.due_time, '', d) };
     if (r.repeat) set.rrule = toRRule(r.repeat);
     const id = 'h' + uid();
     mutate({ op: 'event.save', cal: cal.id, event: id, set });
-    return toast(
+    toast(
       `Event added: ${nice(d)}${r.due_time ? ' ' + r.due_time : ''}`,
       r.repeat ? null : () => mutate({ op: 'event.delete', cal: cal.id, event: id }),
     );
+    return true;
   }
   const id = uid(),
     { due_date, due_time, repeat, ...rest } = r,
@@ -99,6 +107,7 @@ export function quick(text, event) {
     },
   });
   toast(`Added to ${project(taskBy(id).project_id).name}`, () => mutate({ op: 'task.delete', task: id }));
+  return true;
 }
 
 /** Date and times from the form → stored event times. No start time means all day. */

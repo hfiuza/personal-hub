@@ -12,8 +12,8 @@ An old fantasy map: initiatives are lands, projects are places, and a dotted red
 
 ## Pieces
 - **Fonts**, served by the hub itself (licences in `public/font-license.txt`): IM Fell English for titles (`--title`), Alegreya for everything else.
-- **Colours** are variables in `:root` of `public/app.css`, each with a light and a dark value: `--bg` paper, `--side` sidebar, `--ink` text, `--soft` quieter text, `--ac` links and today, `--late` overdue, `--fill`/`--on` main buttons, `--art` drawings, `--sea` water. Initiative colours are `DARK` and `COL` in `public/app.js`.
-- **Drawings** are in `ART` in `public/map.js`, chosen from the initiative's name by `EMBLEM` in `app.js`. A travel or leisure initiative is drawn across the sea.
+- **Colours** are variables in `:root` of `public/app.css`, each with a light and a dark value: `--bg` paper, `--side` sidebar, `--ink` text, `--soft` quieter text, `--ac` links and today, `--late` overdue, `--fill`/`--on` main buttons, `--art` drawings, `--sea` water. Initiative colours are `DARK` and `COL` in `public/ui/look.js`.
+- **Drawings** are in `ART` in `public/map.js`, chosen from the initiative's name by `EMBLEM` in `public/ui/look.js`. A travel or leisure initiative is drawn across the sea.
 - **App icon:** mountains, the road and a shore. If it changes, use new file names, or installed phones won't notice.
 
 ## Screens

@@ -65,6 +65,8 @@ export function draw() {
           : '';
       })
       .join('');
+  // Every way of arriving at a screen, Back included, starts with the type that fits it.
+  if ($('qp').dataset.for !== ui.route) $('qk').value = ui.route === 'calendar' ? 'e' : '';
   $('qp').dataset.for = ui.route;
   $('qp').hidden = ui.route === 'calendar';
   if (ui.route.startsWith('n-') && PG.isEditing(ui.route.slice(2))) {
@@ -117,8 +119,6 @@ export function go(to, replace) {
   ui.selected = '';
   $('root').classList.remove('nav');
   if (location.hash.slice(1) !== to) history[replace ? 'replaceState' : 'pushState'](null, '', '#' + to);
-  if (to === 'calendar' && $('qk')) $('qk').value = 'e';
-  else if ($('qk')) $('qk').value = '';
   if (to === 'settings') ui.setup = null;
   draw();
   if ($('main')) $('main').scrollTop = 0;
@@ -128,6 +128,8 @@ export function fromHash() {
   PG.flush();
   PG.closeMenu();
   const h = decodeURIComponent(location.hash.slice(1));
+  // These open something on top of a screen, so they wait for the first data (see the end of app.js).
+  if (!S && (h.startsWith('task-') || h === 'new')) return draw();
   if (h.startsWith('task-')) {
     go('today', true);
     return openTask(h.slice(5));
