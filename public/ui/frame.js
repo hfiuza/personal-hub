@@ -76,7 +76,7 @@ export function draw() {
   const a = document.activeElement,
     keep = a?.id && $('view').contains(a) ? [a.id, a.value] : null,
     scroll = $('main').scrollTop,
-    inner = [...$('view').querySelectorAll('[data-keep]')].map(e => [e.dataset.keep, e.scrollTop]);
+    inner = [...$('view').querySelectorAll('[data-keep]')].map(e => [e.dataset.keep, e.scrollTop, e.open]);
   $('view').innerHTML =
     `${net.problem && waiting() ? `<div class="bar"><span><b>${waiting()} change${waiting() === 1 ? '' : 's'} not saved to the server yet:</b> ${esc(net.problem)} They are kept on this device and the hub keeps trying.</span><button class="btn" data-a="retry">Try now</button></div>` : ''}${!net.online || (waiting() && !net.online) ? `<div class="bar"><span>Offline.${waiting() ? ` ${waiting()} change${waiting() === 1 ? '' : 's'} will be sent when you reconnect.` : ' You can keep working.'}</span></div>` : ''}${ui.route.startsWith('p-') ? projectView(ui.route.slice(2)) : ui.route.startsWith('i-') ? initiativeView(ui.route.slice(2)) : ui.route.startsWith('n-') ? PG.view(ui.route.slice(2)) : ui.route.startsWith('t-') ? PG.library(ui.route.slice(2)) : (viewNamed(ui.route) || viewNamed('today'))()}`;
   if (keep && $(keep[0])) {
@@ -84,10 +84,12 @@ export function draw() {
     $(keep[0]).focus();
   }
   $('main').scrollTop = scroll;
-  // A list that scrolls by itself keeps its place too, as long as it still shows the same thing.
-  for (const [k, y] of inner) {
+  // So does a list that scrolls by itself, and a group that was opened stays open, while they show the same thing.
+  for (const [k, y, open] of inner) {
     const e = $('view').querySelector(`[data-keep="${k}"]`);
-    if (e) e.scrollTop = y;
+    if (!e) continue;
+    if (open !== undefined) e.open = open;
+    e.scrollTop = y;
   }
   hint();
 }

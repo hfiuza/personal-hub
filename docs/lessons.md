@@ -19,3 +19,4 @@
 | The Add button did nothing on an empty box, and lost text it couldn't add | Always answer a press, and clear a box only once its text is saved |
 | A task link opened on a device with no data left an empty page | Anything that needs data at the start must wait for it: see the end of `app.js` |
 | A change made right after another could wait up to 30 seconds before it was sent | It arrived while `send()` was refreshing, when nothing looked at the queue. `send()` now checks again before it ends |
+| An opened group closed by itself when the page updated | `draw()` rebuilds the screen. Give anything that opens or scrolls inside it a `data-keep` name |

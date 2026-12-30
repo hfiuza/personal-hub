@@ -1,4 +1,4 @@
-/* global document, location -- used inside the page */
+/* global document, location, window -- used inside the page */
 // Uses the app the way its owner does: a real browser, at phone width with taps and on a wide screen with clicks.
 // Needs Chrome. Run with `npm run test:browser`; set CHROME to its path if it isn't found.
 import test, { after, before } from 'node:test';
@@ -230,7 +230,12 @@ for (const [device, options] of Object.entries(DEVICES)) {
     await page.reload();
     const opener = '.road-row [data-a=go][data-id=p-p1]';
     await page.waitForSelector('.road-row', { state: 'attached' });
-    await page.evaluate(() => document.querySelectorAll('details').forEach(d => (d.open = true)));
+    // once opened, the group of waiting projects stays open while the page updates itself
+    await press('#view details summary');
+    await ops({ op: 'task.save', task: `h-${device}`, set: { title: 'Paint the wall' } });
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForTimeout(800);
+    assert.equal(await page.locator('#view details').evaluate(d => d.open), true);
     await press('.road-row [data-a=road][data-id=p1]');
     assert.match(await page.textContent('.scope'), /House/);
     await press(opener);
