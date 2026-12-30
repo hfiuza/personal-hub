@@ -191,6 +191,23 @@ for (const [device, options] of Object.entries(DEVICES)) {
     await press('.scope button');
     assert.match(await page.textContent('.scope'), /All projects/);
   });
+  test(`${device}: a change made while the last one is being confirmed is sent too`, async t => {
+    const { page, press } = await open(t, 'today');
+    let release;
+    const held = new Promise(r => (release = r));
+    const reloading = page.waitForRequest('**/api/state*');
+    await page.route('**/api/state*', async route => {
+      await held;
+      await route.continue();
+    });
+    await page.fill('#q', `First ${device}`);
+    await press(ADD);
+    await reloading;
+    await page.fill('#q', `Second ${device}`);
+    await press(ADD);
+    release();
+    assert.ok(await task(`Second ${device}`));
+  });
   test(`${device}: works offline and sends later`, async t => {
     const { context, page, press } = await open(t, 'today');
     await page.evaluate(() => navigator.serviceWorker.ready);

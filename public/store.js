@@ -193,17 +193,20 @@ export async function send() {
   if (sending) return;
   sending = true;
   try {
-    while (queue.length) {
-      const some = queue.slice(0, batch),
-        { results } = await call('ops', { ops: some.map(({ back, ...o }) => o) });
-      net.online = true;
-      net.problem = '';
-      batch = MAX_BATCH;
-      queue = queue.slice(some.length);
-      save('hub-queue', queue);
-      for (const r of results) if (r.error) problem(r.error);
-    }
-    await refresh(true);
+    // A change can arrive while the copy is being refreshed, so look at the queue again after that.
+    do {
+      while (queue.length) {
+        const some = queue.slice(0, batch),
+          { results } = await call('ops', { ops: some.map(({ back, ...o }) => o) });
+        net.online = true;
+        net.problem = '';
+        batch = MAX_BATCH;
+        queue = queue.slice(some.length);
+        save('hub-queue', queue);
+        for (const r of results) if (r.error) problem(r.error);
+      }
+      await refresh(true);
+    } while (queue.length);
   } catch (e) {
     // The changes stay in the queue. Say so, and try again more gently, one at a time.
     if (!e.known) net.online = false;
