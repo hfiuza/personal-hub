@@ -18,7 +18,7 @@ The Claude connector uses the same `applyOps`. **Every change goes through ops**
 | `store.js` | Local copy, queue, sending, page texts |
 | `local-changes.js` | What each op does to the local copy, one function per op |
 | `core.js` | Shared with the server: dates, repeats, quick add, `syncDates`, `moveOn` |
-| `journey.js`, `ui/journey.js` | The Journey: its rules (goal, places, weeks), and its page and the line on Today |
+| `journey.js`, `ui/journey.js`, `ui/journey-tasks.js` | The Journey: its rules (goal, places, weeks), its page and the line on Today, and the list of tasks behind the road |
 | `md.js` | Page text (Markdown) to editable blocks and back |
 | `ui/frame.js` | `draw()`, the frame around each screen, moving between addresses |
 | `ui/views.js`, `ui/settings.js`, `ui/task-view.js`, `ui/tree.js`, `ui/pieces.js` | The screens and the pieces they share |
@@ -43,7 +43,7 @@ Addresses: `#today`, `#upcoming`, `#tree` (Overview), `#calendar`, `#journey`, `
 |---|---|
 | `index.js` | Sends each request to the right place; the clock job |
 | `api.js` | The app's API, as a table of routes |
-| `state.js`, `journey.js` | What the app loads; the totals behind the Journey |
+| `state.js`, `journey.js` | What the app loads; the totals and tasks behind the Journey |
 | `ops/` | Every change to data. `index.js` applies them, `fields.js` checks values, the rest is by subject |
 | `mcp/` | The tools Claude sees. `schema.js` describes them, `lookup.js` finds things by name, the rest is by subject |
 | `calendar/` | Two-way Google Calendar sync: `push.js` sends, `pull.js` fetches, `index.js` runs both |

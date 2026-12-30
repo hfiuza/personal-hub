@@ -1,5 +1,5 @@
 // Keeps the app opening offline and shows task reminders. Your data is kept by the app itself, not here.
-const CACHE = 'hub-18',
+const CACHE = 'hub-19',
   SHELL = [
     '/',
     '/app.js',
@@ -26,6 +26,7 @@ const CACHE = 'hub-18',
     '/ui/dom.js',
     '/ui/event-panel.js',
     '/ui/frame.js',
+    '/ui/journey-tasks.js',
     '/ui/journey.js',
     '/ui/look.js',
     '/ui/lookup.js',

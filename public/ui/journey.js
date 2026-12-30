@@ -15,6 +15,7 @@ import {
 import { journeyArt } from '../map.js';
 import { S, ask } from '../store.js';
 import { draw, go } from './frame.js';
+import { journeyTasks } from './journey-tasks.js';
 import { count, fmt, isWork, nameOf, today } from './lookup.js';
 import { ui } from './state.js';
 
@@ -212,7 +213,7 @@ export function journeyView() {
     period === 'all'
       ? `since ${short(data.start)}`
       : `${period === 'week' ? inWeek(r.from) : short(r.from)} to ${period === 'week' ? inWeek(r.to) : short(r.to)}`
-  }</span>${chosen ? '<button data-a="road" data-id="">Show all</button>' : ''}</div><h2>${road.title}</h2><p class="soft">${now.done} done, ${now.added} added: ${fewer ? `${Math.abs(fewer)} ${fewer > 0 ? 'fewer' : 'more'} open` : 'as many open as before'}</p>${drawRoad(road)}<p class="soft">${road.note}</p></div><div><section class="grp"><h2>Roads by project</h2>${moving.length ? `<div class="list">${rows(moving)}</div>` : '<p class="empty">Finish a task and its project sets out from here.</p>'}</section>${waiting.length ? `<details><summary>Not set out yet (${waiting.length})</summary><div class="list">${rows(waiting)}</div></details>` : ''}</div></div>`;
+  }</span>${chosen ? '<button data-a="road" data-id="">Show all</button>' : ''}</div><h2>${road.title}</h2><p class="soft">${now.done} done, ${now.added} added: ${fewer ? `${Math.abs(fewer)} ${fewer > 0 ? 'fewer' : 'more'} open` : 'as many open as before'}</p>${drawRoad(road)}<p class="soft">${road.note}</p></div><div>${journeyTasks(r, chosen?.id || '', now.done)}<section class="grp"><h2>Roads by project</h2>${moving.length ? `<div class="list">${rows(moving)}</div>` : '<p class="empty">Finish a task and its project sets out from here.</p>'}</section>${waiting.length ? `<details><summary>Not set out yet (${waiting.length})</summary><div class="list">${rows(waiting)}</div></details>` : ''}</div></div>`;
 }
 
 /** The week in one line, for Today. */

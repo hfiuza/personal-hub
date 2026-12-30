@@ -185,6 +185,20 @@ for (const [device, options] of Object.entries(DEVICES)) {
       assert.equal(await page.locator('.road-map .walked').count(), 1, period);
       assert.ok(!/NaN|undefined/.test(await page.innerHTML('#view')), period);
     }
+    // the tasks behind it: due ones can be finished right there, and are then crossed out
+    await page.fill('#q', `Due ${device} today`);
+    await press(ADD);
+    const due = await task(`Due ${device}`);
+    const rows = page.locator('.scroll .row');
+    await press(`.scroll [data-row="${due.id}"] .st`);
+    await rows
+      .filter({ hasText: `Due ${device}` })
+      .and(page.locator('.done'))
+      .waitFor();
+    await saved(s => s.tasks.find(x => x.id === due.id && x.status === 'done'));
+    await page.waitForTimeout(500);
+    assert.equal(await rows.filter({ hasText: `Due ${device}` }).count(), 1);
+    assert.equal(await page.locator('.scroll .done', { hasText: `Step ${device}` }).count(), 1);
     await page.evaluate(() => (location.hash = 'p-p1'));
     await press('#view [data-a=road]');
     assert.match(await page.textContent('.scope'), /House/);

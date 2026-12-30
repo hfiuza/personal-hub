@@ -179,6 +179,10 @@ test('the Journey counts what was done and added, once each', async () => {
   // reopening and finishing again is still one task
   await ops({ op: 'task.save', task: 'jr1', set: { status: 'todo' } }, { op: 'task.complete', task: 'jr1' });
   assert.deepEqual(await totals(), [3, 2, 2, 3]);
+  // the list has the same tasks, newest first, and only those of the days and project asked for
+  const list = async query => (await (await req('/api/journey/tasks?' + query)).json()).map(x => x.title);
+  assert.deepEqual(await list('from=2020-01-01&to=2100-01-01&project=jr'), ['Once', 'Daily', 'Late']);
+  assert.deepEqual(await list('from=2020-01-01&to=2020-02-01&project=jr'), []);
   await ops({ op: 'project.save', project: 'jr', set: { kind: 'knowledge' } });
   assert.deepEqual(await totals(), [0, 0, 0, 0]);
   await ops({ op: 'project.delete', project: 'jr' });

@@ -1939,3 +1939,12 @@ aside .leaf {
     width: 7px;
   }
 }
+.scroll {
+  max-height: min(400px, 60vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--line);
+}
+.journey .grp + .grp {
+  margin-top: 28px;
+}
