@@ -52,6 +52,7 @@ function change(s, op) {
       if ('repeat' in f) x.repeat_text = '';
     } else if (!t) return;
     else if (what === 'complete' && isOpen(t)) t.repeat ? (d => Object.assign(t, { due_date: d, deadline: d, status: t.status === 'doing' ? 'todo' : t.status }))(nextDue(t.repeat, t.due_date, op.today)) : Object.assign(t, { status: 'done', done_at: now });
+    else if (what === 'skip' && isOpen(t) && t.repeat) { const d = nextDue(t.repeat, t.due_date, op.today); Object.assign(t, { due_date: d, deadline: d, status: t.status === 'doing' ? 'todo' : t.status }); }
     else if (what === 'delete') { const gone = new Set([t.id]); for (let n = 0; n !== gone.size;) { n = gone.size; s.tasks.forEach(x => gone.has(x.parent_id) && gone.add(x.id)); } s.tasks = s.tasks.filter(x => !gone.has(x.id)); }
   } else if (kind === 'project') {
     if (what === 'save') set('projects', op.project, () => ({ key: '…', summary: '', color: 0, status: 'active', target_date: '', initiative_id: '', kind: 'tasks', sort: now }), op.set);
@@ -84,7 +85,7 @@ function rebuild() { S = base && structuredClone(base); if (S) { S.themes ||= []
 rebuild();
 
 export function mutate(...ops) {
-  ops = ops.map(o => ({ id: uid(), ...o, ...(o.op === 'task.complete' ? { today: today() } : {}) }));
+  ops = ops.map(o => ({ id: uid(), ...o, ...(o.op === 'task.complete' || o.op === 'task.skip' ? { today: today() } : {}) }));
   for (const op of ops) if (op.op === 'page.save') {
     op.by = device; const b = bodies.get(op.page);
     if ('body' in op.set) {

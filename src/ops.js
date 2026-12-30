@@ -61,6 +61,16 @@ const OPS = {
     // One transaction: a repeating task can't jump two dates on a retry.
     await env.DB.batch([env.DB.prepare('INSERT INTO completions VALUES(?,?,?,?)').bind(op.id, t.id, t.due_date, now), update(env, 'tasks', t.id, f)]);
   },
+  // Moves a repeating task on without doing it: same rule for the next date, but no completion is recorded.
+  async 'task.skip'(env, op, now) {
+    const t = await one(env, 'SELECT * FROM tasks WHERE id=? AND deleted_at=0', op.task) || bad('That task does not exist');
+    if (!isOpen(t)) return;
+    if (!t.repeat) bad('Only a repeating task can be skipped');
+    const tz = await timezone(env), next = nextDue(JSON.parse(t.repeat), t.due_date, isDate(op.today) ? op.today : localDate(tz)), f = { deadline: next, due_date: next, updated_at: now, reminded_at: 0 };
+    if (t.status === 'doing') f.status = 'todo';
+    f.remind_at = remindAt({ ...t, ...f }, tz);
+    await update(env, 'tasks', t.id, f).run();
+  },
   async 'task.uncomplete'(env, op, now) { await run(env, 'DELETE FROM completions WHERE id=?', op.completion || ''); await OPS['task.save'](env, { task: op.task, set: op.set }, now); },
   async 'task.delete'(env, op, now) { await run(env, `WITH RECURSIVE x(id) AS (SELECT ?1 UNION SELECT t.id FROM tasks t JOIN x ON t.parent_id=x.id) UPDATE tasks SET deleted_at=?2, updated_at=?2 WHERE deleted_at=0 AND id IN (SELECT id FROM x)`, op.task, now); },
   async 'task.restore'(env, op, now) { await run(env, `UPDATE tasks SET deleted_at=0, updated_at=?2 WHERE deleted_at>0 AND deleted_at=(SELECT deleted_at FROM tasks WHERE id=?1)`, op.task, now); },

@@ -46,6 +46,13 @@ test('the deadline leads, and a date is always the same day', async () => {
   await set({ due_date: '2099-05-02', repeat: { f: 'd', n: 1 } }); await ops({ op: 'task.complete', task: 'dl1' }); assert.deepEqual((await at()).slice(0, 2), ['2099-05-03', '2099-05-03']);
   assert.deepEqual(await set({ deadline: '' }), ['', '', '']);
 });
+test('skipping moves a repeating task on without marking it done', async () => {
+  await ops({ op: 'task.save', task: 'sk1', set: { title: 'Stretch', due_date: '2099-03-01', repeat: { f: 'd', n: 1 } } });
+  const o = { id: id(), op: 'task.skip', task: 'sk1' }; await post('ops', { ops: [o] }); await post('ops', { ops: [o] });
+  const t = (await state()).tasks.find(x => x.id === 'sk1'); assert.deepEqual([t.due_date, t.deadline, t.status], ['2099-03-02', '2099-03-02', 'todo']);
+  await ops({ op: 'task.save', task: 'sk2', set: { title: 'Once' } }); assert.match((await ops({ op: 'task.skip', task: 'sk2' }))[0].error, /repeating/);
+  await ops({ op: 'task.delete', task: 'sk1' }, { op: 'task.delete', task: 'sk2' });
+});
 test('a repeated request changes nothing twice', async () => {
   await ops({ op: 'task.save', task: 'r1', set: { title: 'Water plants', due_date: '2099-01-01', repeat: { f: 'd', n: 1 } } });
   const o = { id: id(), op: 'task.complete', task: 'r1', today: '2026-12-24' }; await post('ops', { ops: [o] }); await post('ops', { ops: [o] });

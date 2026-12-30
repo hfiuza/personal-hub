@@ -18,6 +18,7 @@ const TOOLS = [
   ['get_task', 'One task with notes, subtasks and comments.', obj({ id: S('Task ID such as HOME-12') }, ['id']), 'read'],
   ['create_tasks', 'Create one or more tasks. Without a project they go to the Inbox.', obj({ tasks: L(obj(taskFields, ['title'])) }, ['tasks']), 'add'],
   ['update_tasks', 'Change fields of existing tasks. Fields you leave out stay as they are. To finish tasks use complete_tasks, so repeating ones move to their next date.', obj({ tasks: L(obj({ id: S('Task ID such as HOME-12'), ...taskFields }, ['id'])) }, ['tasks']), 'edit'],
+  ['skip_tasks', 'Skip the current occurrence of repeating tasks: they move to their next date without being marked done.', obj({ ids: L({ type: 'string' }) }, ['ids']), 'edit'],
   ['complete_tasks', 'Mark tasks done. Repeating tasks move to their next date.', obj({ ids: L({ type: 'string' }) }, ['ids']), 'edit'],
   ['delete_tasks', 'Delete tasks and their subtasks. The reply says how to undo. Only when the user asks to delete.', obj({ ids: L({ type: 'string' }) }, ['ids']), 'delete'],
   ['restore', 'Undo a deletion, using the token a delete tool returned.', obj({ token: S('Token from the delete reply') }, ['token']), 'edit'],
@@ -92,6 +93,12 @@ const RUN = {
   async get_task(env, a) { const t = await findTask(env, a.id); return { ...showTask(t), notes: t.notes, subtasks: (await all(env, TASKS + ' AND t.parent_id=? ORDER BY t.sort', t.id)).map(showTask), comments: (await all(env, 'SELECT body, file_name, file_url, created_at FROM comments WHERE task_id=? ORDER BY created_at LIMIT 100', t.id)).map(c => ({ text: c.body, file: c.file_url ? `${c.file_name}: ${c.file_url}` : undefined, at: new Date(c.created_at).toISOString() })) }; },
   async create_tasks(env, a) { const ids = [], ops = []; for (const t of cap(a.tasks)) { const f = await fields(env, t); if (f.repeat && !f.due_date) f.due_date = localDate(await timezone(env)); const id = newId(); ids.push(id); ops.push({ op: 'task.save', task: id, set: f }); } const problems = await apply(env, ops); return { created: (await all(env, TASKS + ' AND t.id IN (SELECT value FROM json_each(?))', JSON.stringify(ids))).map(showTask), problems: problems.length ? problems : undefined }; },
   async update_tasks(env, a) { const ids = [], ops = []; for (const { id, ...t } of cap(a.tasks)) { const x = await findTask(env, id); ids.push(x.id); ops.push({ op: 'task.save', task: x.id, set: await fields(env, t) }); } const problems = await apply(env, ops); return { updated: (await all(env, TASKS + ' AND t.id IN (SELECT value FROM json_each(?))', JSON.stringify(ids))).map(showTask), problems: problems.length ? problems : undefined }; },
+  async skip_tasks(env, a) {
+    const ts = []; for (const id of cap(a.ids)) ts.push(await findTask(env, id));
+    const once = ts.find(t => !t.repeat || !isOpen(t)); if (once) bad(`${once.pkey}-${once.num} is not an open repeating task`);
+    await apply(env, ts.map(t => ({ op: 'task.skip', task: t.id })));
+    return { skipped: (await all(env, TASKS + ' AND t.id IN (SELECT value FROM json_each(?))', JSON.stringify(ts.map(t => t.id)))).map(showTask) };
+  },
   async complete_tasks(env, a) { const ts = []; for (const id of cap(a.ids)) ts.push(await findTask(env, id)); await apply(env, ts.map(t => ({ op: 'task.complete', task: t.id }))); return { completed: (await all(env, TASKS + ' AND t.id IN (SELECT value FROM json_each(?))', JSON.stringify(ts.map(t => t.id)))).map(t => isOpen(t) ? { ...showTask(t), note: 'repeats: moved to its next date' } : showTask(t)) }; },
   async delete_tasks(env, a) { const ts = []; for (const id of cap(a.ids)) ts.push(await findTask(env, id)); await apply(env, ts.map(t => ({ op: 'task.delete', task: t.id }))); return { deleted: ts.map(t => ({ title: t.title, undo_token: 'task:' + t.id })) }; },
   async restore(env, a) { const [k, id] = String(a.token).split(':'); if (!['task', 'project', 'initiative', 'page'].includes(k) || !id) bad('Unknown token'); await apply(env, [{ op: k + '.restore', [k]: id }]); return { restored: true }; },

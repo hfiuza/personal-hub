@@ -22,7 +22,7 @@
   - set the deadline → an existing date moves with it;
   - clear the deadline → the date goes too; clear the date → the deadline stays;
   - both given → the deadline wins.
-- A repeating task moves to its next date when completed, instead of closing.
+- A repeating task moves to its next date when completed, instead of closing. Skipping it moves it the same way, without a completion.
 - Moving a task to another project gives it a new number and takes up to 8 direct subtasks along.
 - A page has one home: a parent page, else a project, else an initiative. A subpage lives where its parent lives.
 - The project `inbox` is built in, can't be deleted, and holds tasks nobody has placed. The app hides it while it is empty.
