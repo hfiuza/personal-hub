@@ -46,7 +46,7 @@ Addresses: `#today`, `#upcoming`, `#tree` (Overview), `#calendar`, `#settings`, 
 | `ops/` | Every change to data. `index.js` applies them, `fields.js` checks values, the rest is by subject |
 | `mcp/` | The tools Claude sees. `schema.js` describes them, `lookup.js` finds things by name, the rest is by subject |
 | `calendar/` | Two-way Google Calendar sync: `push.js` sends, `pull.js` fetches, `index.js` runs both |
-| `drive/` | Page files and the nightly backup, using `drive.file` access only |
+| `drive/` | Files of pages and tasks, and the nightly backup, using `drive.file` access only |
 | `auth.js`, `authorize.js` | Google sign-in for the one allowed address; approving Claude |
 | `db.js` | Schema steps, query helpers |
 | `errors.js`, `encoding.js`, `http.js` | `UserError` and `bad()`, base64url, JSON replies |

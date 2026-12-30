@@ -47,6 +47,13 @@ before(async () => {
     .getSetCookie()
     .find(c => c.startsWith('__Host-hub='))
     .split(';')[0];
+  const drive = await fetch(hub.base + '/auth/drive', { redirect: 'manual', headers: { cookie } }),
+    grant = new URL(drive.headers.get('location')).searchParams;
+  g.nonce = grant.get('nonce');
+  await fetch(`${hub.base}/auth/callback?code=x&state=${grant.get('state')}`, {
+    redirect: 'manual',
+    headers: { cookie: cookie + '; ' + drive.headers.get('set-cookie').split(';')[0] },
+  });
   await ops(
     { op: 'project.save', project: 'p1', set: { name: 'House' } },
     {
@@ -137,6 +144,22 @@ for (const [device, options] of Object.entries(DEVICES)) {
     await movesTo(false, 'completing moves it on');
     await press('#toast button');
     await movesTo(true, 'undo brings it back');
+  });
+  test(`${device}: a picture added to a task shows in its notes`, async t => {
+    await ops({ op: 'task.save', task: `pic-${device}`, set: { title: `Bag ${device}`, notes: 'Dark one' } });
+    const { page } = await open(t, `task-pic-${device}`);
+    await page.setInputFiles('#nfile', {
+      name: 'bag.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await page.waitForFunction(() => document.querySelector('#nview img')?.naturalWidth === 1);
+    assert.ok(
+      await saved(s => /^Dark one\n\n!\[bag\.png\]/.test(s.tasks.find(x => x.id === `pic-${device}`).notes)),
+    );
   });
   test(`${device}: works offline and sends later`, async t => {
     const { context, page, press } = await open(t, 'today');

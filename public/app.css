@@ -818,6 +818,14 @@ dialog::backdrop {
   min-height: 60px;
   cursor: text;
 }
+.notes img,
+.cm img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  border-radius: 4px;
+  margin: 4px 0;
+}
 #notes {
   field-sizing: content;
   min-height: 120px;

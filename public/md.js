@@ -102,6 +102,8 @@ export function tidy(md) {
   }
   return out.join('\n');
 }
+/** The Markdown for an uploaded file: shown in place if it is an image, a link if not. */
+export const fileMark = f => `${f.image ? '!' : ''}[${f.name.replace(/[[\]\n]/g, '')}](${f.url})`;
 /** Shortens text without splitting an emoji in half. */
 export const cut = (s, n) =>
   String(s ?? '')

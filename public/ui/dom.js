@@ -38,10 +38,15 @@ export const guard = async f => {
 
 export const ext = (u, t) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
 
+/** Text of a task as HTML: web links, and images and files kept by the hub. */
 export const links = s =>
   esc(s).replace(
-    /\[([^\]\n]+)\]\((https?:&#47;&#47;|https?:\/\/)([^\s)]+)\)|(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,
-    (m, n, a, b, u) => `<a href="${u || a + b}" target="_blank" rel="noopener noreferrer">${n || u}</a>`,
+    /(!?)\[([^\]\n]*)\]\((\/api\/file\/[\w-]+)\)|\[([^\]\n]+)\]\((https?:&#47;&#47;|https?:\/\/)([^\s)]+)\)|(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,
+    (m, img, name, file, n, a, b, u) =>
+      ext(
+        file || u || a + b,
+        img ? `<img src="${file}" alt="${name}" loading="lazy">` : name || n || u || 'File',
+      ),
   );
 
 export const wide = () => matchMedia('(min-width:900px)').matches;

@@ -1,6 +1,8 @@
 // Tools for tasks and comments.
 import { isDate, isOpen, isTime, localDate, parseRepeat } from '../../public/core.js';
+import { fileMark } from '../../public/md.js';
 import { all, newId, timezone } from '../db.js';
+import { uploadText } from '../drive/files.js';
 import { bad } from '../errors.js';
 import { TASKS, apply, cap, findInitiative, findProject, findTask } from './lookup.js';
 import { showTask } from './show.js';
@@ -164,6 +166,21 @@ export const taskTools = {
     if (!['task', 'project', 'initiative', 'page'].includes(k) || !id) bad('Unknown token');
     await apply(env, [{ op: k + '.restore', [k]: id }]);
     return { restored: true };
+  },
+  async add_file(env, a) {
+    const t = a.task ? await findTask(env, a.task) : null,
+      f = await uploadText(env, a.name, a.content),
+      markdown = fileMark(f);
+    if (!t) return { markdown };
+    const old = (await findTask(env, a.task)).notes, // read again: the upload took a moment
+      problems = await apply(env, [
+        {
+          op: 'task.save',
+          task: t.id,
+          set: { notes: old.trimEnd() + (old.trim() ? '\n\n' : '') + markdown },
+        },
+      ]);
+    return { added: !problems.length, markdown, problems: problems.length ? problems : undefined };
   },
   async add_comment(env, a) {
     const t = await findTask(env, a.id);

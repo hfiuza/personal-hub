@@ -1,6 +1,6 @@
 // The text being edited: its blocks, cursor, undo and saving.
 import { esc } from '../core.js';
-import { deco, format, parse } from '../md.js';
+import { deco, fileMark, format, parse } from '../md.js';
 import { S, mutate, upload } from '../store.js';
 import { $ } from '../ui/dom.js';
 import { app } from './context.js';
@@ -141,7 +141,7 @@ export async function addFiles(files, id) {
       const n = {
           id: blockId(),
           k: 'p',
-          x: `${u.image ? '!' : ''}[${u.name.replace(/[[\]]/g, '')}](${u.url})`,
+          x: fileMark(u),
         },
         i = idx(id),
         b = editor.page.blocks[i];

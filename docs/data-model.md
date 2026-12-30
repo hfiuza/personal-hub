@@ -13,7 +13,7 @@
 | `page_versions` | Earlier texts, the latest 40 per page. One is kept at most every 10 minutes, but always when someone else (another device, or Claude) wrote the text being replaced |
 | `themes` | Older way to group pages. Still works, but pages now belong to a project or initiative |
 | `events`, `calendars`, `conflicts` | Copy of Google Calendar, and overwritten versions |
-| `files` | Index of files kept in Google Drive |
+| `files` | Index of files kept in Google Drive. Page texts and task notes show them as `![name](/api/file/ID)` |
 | `kv`, `sessions`, `push_subs`, `op_log` | Settings, sign-ins, devices, ops already applied |
 
 ## Rules

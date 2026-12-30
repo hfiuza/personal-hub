@@ -13,7 +13,7 @@ import { row } from './ui/pieces.js';
 import { readNotion } from './ui/settings.js';
 import { keepPrefs, prefs, ui } from './ui/state.js';
 import { complete, removeTask, saveTask } from './ui/task-changes.js';
-import { openTask, setField } from './ui/task-panel.js';
+import { attach, openTask, setField } from './ui/task-panel.js';
 
 let wasIn = null;
 
@@ -85,6 +85,10 @@ document.addEventListener('change', e => {
   }
   if (t.dataset.root) ui.notion.choice[t.dataset.root] = t.value;
   if (t.id === 'nzip' && t.files[0]) readNotion(t.files[0]);
+  if (t.id === 'nfile') {
+    attach([...t.files]);
+    t.value = '';
+  }
   if (t.dataset.f) setField(t);
   if (t.dataset.pref) {
     prefs[t.dataset.key][t.dataset.pref] = t.value;
@@ -277,14 +281,26 @@ SB.start({ prefs, keepPrefs, draw, toast, toneNo: tone });
 
 PG.init(lib);
 
-document.addEventListener('paste', PG.onPaste);
+document.addEventListener('paste', e => {
+  if (!$('panel').open) return PG.onPaste(e);
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length && !e.clipboardData.getData('text/plain')) {
+    e.preventDefault();
+    attach(files);
+  }
+});
 
 document.addEventListener('drop', e => {
-  if (!drag) PG.onDrop(e);
+  if (drag) return;
+  if (!$('panel').open) return PG.onDrop(e);
+  if (e.dataTransfer?.files.length) {
+    e.preventDefault();
+    attach([...e.dataTransfer.files]);
+  }
 });
 
 document.addEventListener('dragover', e => {
-  if (e.dataTransfer?.types.includes('Files') && $('doc')) e.preventDefault();
+  if (e.dataTransfer?.types.includes('Files') && ($('doc') || $('panel').open)) e.preventDefault();
 });
 
 addEventListener('pagehide', PG.flush);

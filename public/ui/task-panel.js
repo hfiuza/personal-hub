@@ -1,6 +1,7 @@
 // The panel of one task.
 import { PRIORITY, STATUS, describeRepeat, esc, isOpen, parseQuick, parseRepeat } from '../core.js';
-import { S, ask, mutate, uid } from '../store.js';
+import { fileMark } from '../md.js';
+import { S, ask, mutate, uid, upload } from '../store.js';
 import { $, links, options, panel, toast } from './dom.js';
 import { draw, go, hint } from './frame.js';
 import { branches, day, live, project, ref, taskBy, today } from './lookup.js';
@@ -58,11 +59,36 @@ export function openTask(id) {
     .join(
       '',
     )}${project(t.project_id).status === 'archived' ? options([[t.project_id, project(t.project_id).name]], t.project_id) : ''}</select></label><label class="lead">Deadline<input type="date" id="pdead" data-f="deadline" value="${t.deadline}"></label><label>Date, same day as the deadline<input type="date" id="pdate" data-f="due_date" value="${t.due_date}"></label><label>Time<input type="time" id="ptime" data-f="due_time" value="${t.due_time}"></label>${t.due_date ? `<label>Repeat<select id="prep" data-f="repeat">${options(REP, rep)}</select></label>${t.due_time ? `<label>Reminder<select id="prem" data-f="remind_before">${options(REMIND.some(r => r[0] === t.remind_before) ? REMIND : [...REMIND, [t.remind_before, t.remind_before + ' minutes before']], t.remind_before)}</select></label>` : ''}` : ''}${t.repeat_text && !t.repeat ? `<p class="w late">In Todoist this repeated “${esc(t.repeat_text)}”. Choose a repeat above.</p>` : ''}<label>Section<input id="psec" data-f="section" value="${esc(t.section)}" list="secs"></label><datalist id="secs">${[...new Set(S.tasks.filter(x => x.project_id === t.project_id && x.section).map(x => x.section))].map(s => `<option value="${esc(s)}">`).join('')}</datalist><label class="w">Labels, separated by commas<input id="plab" data-f="labels" value="${esc(t.labels.join(', '))}"></label></div>
-<h2>Notes</h2><div id="nview" class="notes" tabindex="0" role="button" aria-label="Edit notes" data-a="notes">${t.notes ? links(t.notes) : '<span class="soft">Add notes</span>'}</div><textarea id="notes" data-f="notes" hidden aria-label="Notes">${esc(t.notes)}</textarea>
+<h2>Notes</h2><div id="nview" class="notes" tabindex="0" role="button" aria-label="Edit notes" data-a="notes">${t.notes ? links(t.notes) : '<span class="soft">Add notes</span>'}</div><textarea id="notes" data-f="notes" hidden aria-label="Notes">${esc(t.notes)}</textarea><label class="btn" for="nfile" style="margin-top:8px">Add image or file</label><input type="file" id="nfile" multiple class="off">
 <h2>${know ? 'Inside' : 'Subtasks'}</h2>${kids.length ? list(kids, { project: true }) : ''}<form data-form="sub" class="inline" style="margin-top:8px"><input id="subq" placeholder="${know ? 'Add a note inside' : 'Add a subtask'}" aria-label="Add inside this" autocomplete="off"><button class="btn">Add</button></form>
 <h2>Comments</h2><div id="cms">${t.comments ? '<p class="soft">Loading…</p>' : ''}</div><form data-form="comment" style="display:grid;gap:8px"><textarea id="cbody" rows="2" aria-label="Write a comment" placeholder="Write a comment"></textarea><div><button class="btn">Comment</button></div></form>
 <div class="end">${know ? '' : `<button class="btn main" data-a="complete" data-id="${id}">${isOpen(t) ? 'Complete' : 'Reopen'}</button>`}${!know && t.repeat && isOpen(t) ? `<button class="btn" data-a="skip" data-id="${id}">Skip this time</button>` : ''}<button class="btn danger" data-a="deltask" data-id="${id}">Delete</button></div></div>`);
   if (t.comments) loadComments(id);
+}
+
+/** Uploads images and files and puts them at the end of the notes of the open task. */
+export async function attach(files) {
+  const id = document.querySelector('#panel[open] [data-task]')?.dataset.task;
+  if (!id || !files.length) return;
+  if (S.drive !== 'on') return toast('Connect Google Drive in Settings to add images and files');
+  for (const f of files) {
+    toast(`Uploading ${f.name || 'image'}…`);
+    try {
+      const mark = fileMark(await upload(f, f.name)),
+        here = document.querySelector(`#panel[open] [data-task="${id}"]`), // the panel may show another task by now
+        old = here ? $('notes').value : taskBy(id)?.notes;
+      if (old === undefined) return toast('That task is no longer here');
+      const notes = old.trimEnd() + (old.trim() ? '\n\n' : '') + mark;
+      saveTask(id, { notes });
+      if (here) {
+        $('notes').value = notes;
+        $('nview').innerHTML = links(notes);
+      }
+      toast('Added');
+    } catch (e) {
+      return toast(e.message);
+    }
+  }
 }
 
 const loadComments = id =>

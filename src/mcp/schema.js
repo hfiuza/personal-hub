@@ -128,6 +128,21 @@ export const TOOLS = [
     'add',
   ],
   [
+    'add_file',
+    "Add an image or PDF, kept in the owner's Google Drive. With a task, it goes at the end of the task's notes. Without one, put the returned Markdown in a page with save_page.",
+    obj(
+      {
+        name: S('File name, such as bag.jpg'),
+        content: S(
+          'The file as base64 text: PNG, JPEG, GIF, WebP or PDF, up to 5 MB. Make large photos smaller first',
+        ),
+        task: S('Task ID such as HOME-12'),
+      },
+      ['name', 'content'],
+    ),
+    'add',
+  ],
+  [
     'save_project',
     'Create a project, or change one when id is given.',
     obj({

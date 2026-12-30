@@ -677,6 +677,13 @@ test('pages live in an initiative or in one of its projects', async () => {
       .filter((x, i, l) => l.indexOf(x) === i);
   await t('create_tasks', { tasks: [{ title: 'Pawns', parent: ids[0], notes: 'two lines\nhere' }] });
   await t('add_comment', { id: ids[0], text: 'good one' });
+  const png = Buffer.from('89504e470d0a1a0a0001', 'hex').toString('base64'),
+    pic = await t('add_file', { task: ids[0], name: 'board [1].png', content: png });
+  assert.match(pic.markdown, /^!\[board 1\.png\]\(\/api\/file\/[\w-]+\)$/);
+  assert.ok((await t('get_task', { id: ids[0] })).notes.endsWith(pic.markdown));
+  assert.equal((await req(pic.markdown.match(/\((.+)\)/)[1])).headers.get('content-type'), 'image/png');
+  assert.match((await t('add_file', { name: 'x.png', content: btoa('<script>') })).error, /PNG/);
+  assert.match((await t('add_file', { name: 'x.png', content: '%%%' })).error, /base64/);
   const old = JSON.stringify(
     await t('create_tasks', { tasks: [{ title: 'Read chapter 1', parent: ids[0], due: '2020-02-03' }] }),
   ).match(/CHESS-\d+/)[0];

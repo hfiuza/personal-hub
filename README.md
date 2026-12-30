@@ -5,7 +5,7 @@ A private home for tasks, projects and Google Calendar. One person, one login, n
 - **Initiatives → projects → tasks**, with IDs (`HOME-12`), statuses, priorities, subtasks, labels, comments, repeats, list and board views, a command menu (Ctrl K) and keyboard shortcuts (`?`)
 - **Knowledge projects** for notes that aren't work to do
 - **Pages** in an initiative or project, with subpages, fields, tags, tables, images, templates, links between pages and earlier versions
-- **Google Drive** for images and a nightly backup, and a one-time **Notion import**
+- **Google Drive** for images and files in pages and tasks, and a nightly backup, and a one-time **Notion import**
 - **Quick add:** `Pay rent every 5th 18:00 #home p1`, in English or Portuguese
 - **Google Calendar, both ways**, with every overwritten version kept so it can be restored
 - **Todoist import**, safe to repeat
