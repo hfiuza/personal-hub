@@ -34,6 +34,9 @@ export const eventBy = (cal, id) => S.events.find(e => e.id === id && e.cal === 
 
 export const ref = t => (t.num ? `${project(t.project_id).key}-${t.num}` : project(t.project_id).key);
 
+/** The task an address means: its lasting id, or its number such as HOME-12. */
+export const taskNamed = name => taskBy(name) || S.tasks.find(t => t.num && ref(t) === name.toUpperCase());
+
 export const day = t => t.deadline || t.due_date; // the deadline leads; a date is always the same day
 
 export const plainTitle = t => t.title.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');

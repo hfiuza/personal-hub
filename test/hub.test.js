@@ -724,6 +724,11 @@ test('a page has a link that opens it, also after signing in', async () => {
   assert.equal(p.link, link);
   assert.equal((await call('get_page', { id: p.id })).link, link);
   assert.equal((await call('search', { query: 'Linked page' })).pages[0].link, link);
+  const made = (await call('create_tasks', { tasks: [{ title: 'Linked task' }] })).created[0],
+    id = (await state()).tasks.find(x => x.title === 'Linked task').id;
+  assert.equal(made.link, `${base}/#task-${id}`);
+  assert.equal((await call('get_task', { id: made.id })).link, made.link);
+  assert.equal((await call('search', { query: 'Linked task' })).tasks[0].link, made.link);
   const back = async next => {
     const a = await fetch(`${base}/auth/login?next=${encodeURIComponent(next)}`, { redirect: 'manual' }),
       u = new URL(a.headers.get('location'));

@@ -4,7 +4,7 @@ import { fileMark } from '../md.js';
 import { S, ask, mutate, uid, upload } from '../store.js';
 import { $, links, options, panel, toast } from './dom.js';
 import { draw, go, hint } from './frame.js';
-import { branches, day, live, project, ref, taskBy, today } from './lookup.js';
+import { branches, day, live, project, ref, taskBy, taskNamed, today } from './lookup.js';
 import { list, path } from './pieces.js';
 import { keepPrefs, prefs, ui } from './state.js';
 import { complete, quick, removeTask, saveTask, skip } from './task-changes.js';
@@ -18,17 +18,18 @@ const REMIND = [
 ];
 
 export function openTask(id) {
-  const t = taskBy(id);
+  const t = taskNamed(id);
   if (!t)
     return ask('done?q=')
       .then(d => {
-        const x = d.find(x => x.id === id);
+        const x = d.find(x => x.id === id || (x.num && ref(x) === id.toUpperCase()));
         if (x) {
           S.tasks.push({ comments: 0, ...x });
-          openTask(id);
+          openTask(x.id);
         } else toast('That task is no longer here');
       })
       .catch(e => toast(e.message));
+  id = t.id;
   const know = project(t.project_id).kind === 'knowledge',
     kids = S.tasks.filter(x => x.parent_id === id).sort((a, b) => a.sort - b.sort),
     par = taskBy(t.parent_id),

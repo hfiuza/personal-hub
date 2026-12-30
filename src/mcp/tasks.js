@@ -27,7 +27,7 @@ async function fields(env, a) {
 }
 
 export const taskTools = {
-  async list_tasks(env, a) {
+  async list_tasks(env, a, tz, at) {
     let sql = TASKS;
     const v = [],
       s = a.status || 'open';
@@ -61,14 +61,16 @@ export const taskTools = {
         ...v,
         limit + 1,
       );
-    return { tasks: r.slice(0, limit).map(showTask), more: r.length > limit || undefined };
+    return { tasks: r.slice(0, limit).map(t => showTask(t, at)), more: r.length > limit || undefined };
   },
-  async get_task(env, a) {
+  async get_task(env, a, tz, at) {
     const t = await findTask(env, a.id);
     return {
-      ...showTask(t),
+      ...showTask(t, at),
       notes: t.notes,
-      subtasks: (await all(env, TASKS + ' AND t.parent_id=? ORDER BY t.sort', t.id)).map(showTask),
+      subtasks: (await all(env, TASKS + ' AND t.parent_id=? ORDER BY t.sort', t.id)).map(t =>
+        showTask(t, at),
+      ),
       comments: (
         await all(
           env,
@@ -82,7 +84,7 @@ export const taskTools = {
       })),
     };
   },
-  async create_tasks(env, a) {
+  async create_tasks(env, a, tz, at) {
     const ids = [],
       ops = [];
     for (const t of cap(a.tasks)) {
@@ -96,11 +98,11 @@ export const taskTools = {
     return {
       created: (
         await all(env, TASKS + ' AND t.id IN (SELECT value FROM json_each(?))', JSON.stringify(ids))
-      ).map(showTask),
+      ).map(t => showTask(t, at)),
       problems: problems.length ? problems : undefined,
     };
   },
-  async update_tasks(env, a) {
+  async update_tasks(env, a, tz, at) {
     const ids = [],
       ops = [];
     for (const { id, ...t } of cap(a.tasks)) {
@@ -112,11 +114,11 @@ export const taskTools = {
     return {
       updated: (
         await all(env, TASKS + ' AND t.id IN (SELECT value FROM json_each(?))', JSON.stringify(ids))
-      ).map(showTask),
+      ).map(t => showTask(t, at)),
       problems: problems.length ? problems : undefined,
     };
   },
-  async skip_tasks(env, a) {
+  async skip_tasks(env, a, tz, at) {
     const ts = [];
     for (const id of cap(a.ids)) ts.push(await findTask(env, id));
     const once = ts.find(t => !t.repeat || !isOpen(t));
@@ -132,10 +134,10 @@ export const taskTools = {
           TASKS + ' AND t.id IN (SELECT value FROM json_each(?))',
           JSON.stringify(ts.map(t => t.id)),
         )
-      ).map(showTask),
+      ).map(t => showTask(t, at)),
     };
   },
-  async complete_tasks(env, a) {
+  async complete_tasks(env, a, tz, at) {
     const ts = [];
     for (const id of cap(a.ids)) ts.push(await findTask(env, id));
     await apply(
@@ -149,7 +151,9 @@ export const taskTools = {
           TASKS + ' AND t.id IN (SELECT value FROM json_each(?))',
           JSON.stringify(ts.map(t => t.id)),
         )
-      ).map(t => (isOpen(t) ? { ...showTask(t), note: 'repeats: moved to its next date' } : showTask(t))),
+      ).map(t =>
+        isOpen(t) ? { ...showTask(t, at), note: 'repeats: moved to its next date' } : showTask(t, at),
+      ),
     };
   },
   async delete_tasks(env, a) {

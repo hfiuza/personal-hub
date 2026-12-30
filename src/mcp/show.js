@@ -2,7 +2,7 @@
 import { addDays, describeRepeat, localDate, localTime } from '../../public/core.js';
 import { cut } from '../../public/md.js';
 
-export const showTask = t => {
+export const showTask = (t, at) => {
   const o = {
     id: `${t.pkey}-${t.num}`,
     title: t.title,
@@ -17,6 +17,7 @@ export const showTask = t => {
     section: t.section || undefined,
     deadline: t.deadline || undefined,
     notes: t.notes ? cut(t.notes, 200) + (t.notes.length > 200 ? '…' : '') : undefined,
+    link: `${at}/#task-${t.id}`, // opens the task in the app, even after it moves to another project
   };
   return o;
 };

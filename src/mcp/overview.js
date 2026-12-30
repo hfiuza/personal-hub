@@ -7,7 +7,7 @@ import { PAGES, TASKS, projects } from './lookup.js';
 import { linked, showEvent, showTask } from './show.js';
 
 export const overviewTools = {
-  async get_overview(env, a, tz) {
+  async get_overview(env, a, tz, at) {
     const today = localDate(tz),
       ps = await projects(env),
       n = Object.fromEntries(
@@ -61,7 +61,7 @@ export const overviewTools = {
             ` AND t.status NOT IN ('done','canceled') AND t.deadline<>'' AND t.deadline<=? ORDER BY t.deadline, t.priority=0, t.priority LIMIT 40`,
           today,
         )
-      ).map(showTask),
+      ).map(t => showTask(t, at)),
       events_today: (await eventsBetween(env, today, today, tz)).map(e => showEvent(e, tz)),
     };
   },
@@ -75,7 +75,7 @@ export const overviewTools = {
             ` AND (t.title LIKE ?1 ESCAPE '\\' OR t.notes LIKE ?1 ESCAPE '\\' OR t.labels LIKE ?1 ESCAPE '\\' OR t.id IN (SELECT task_id FROM comments WHERE body LIKE ?1 ESCAPE '\\')) ORDER BY t.done_at>0, t.updated_at DESC LIMIT 40`,
           q,
         )
-      ).map(showTask),
+      ).map(t => showTask(t, at)),
       pages: (
         await all(
           env,

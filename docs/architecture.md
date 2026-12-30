@@ -35,7 +35,7 @@ The Claude connector uses the same `applyOps`. **Every change goes through ops**
 
 `draw()` rebuilds the sidebar and the view as text. Buttons carry `data-a="name"`, which calls `actions.name(dataset)`. Screen preferences (open branches, sidebar width, map shown) are in `localStorage` under `hub-prefs`, per device.
 
-Addresses: `#today`, `#upcoming`, `#tree` (Overview), `#calendar`, `#settings`, `#p-ID` project, `#i-ID` initiative, `#n-ID` page, `#task-ID`, `#new`.
+Addresses: `#today`, `#upcoming`, `#tree` (Overview), `#calendar`, `#settings`, `#p-ID` project, `#i-ID` initiative, `#n-ID` page, `#task-ID` (a task, by its lasting id or its number, as in `#task-HOME-12`), `#new`.
 
 ## Server: `src/`
 | File | Job |

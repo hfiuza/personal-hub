@@ -145,6 +145,13 @@ for (const [device, options] of Object.entries(DEVICES)) {
     await press('#toast button');
     await movesTo(true, 'undo brings it back');
   });
+  test(`${device}: a link with a task's number opens it`, async t => {
+    const s = await api('state'),
+      x = s.tasks.find(x => x.id === 'daily'),
+      { page } = await open(t, `task-${s.projects.find(p => p.id === x.project_id).key}-${x.num}`);
+    assert.equal(await page.inputValue('#ptitle'), 'Stretch');
+    assert.equal(await page.getAttribute('#panel [data-task]', 'data-task'), 'daily');
+  });
   test(`${device}: a picture added to a task shows in its notes`, async t => {
     await ops({ op: 'task.save', task: `pic-${device}`, set: { title: `Bag ${device}`, notes: 'Dark one' } });
     const { page } = await open(t, `task-pic-${device}`);
