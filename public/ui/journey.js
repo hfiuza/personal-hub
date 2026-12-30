@@ -93,19 +93,20 @@ const range = (period, t0) =>
       ? { from: monthStart(t0), to: monthEnd(t0) }
       : { from: data.start, to: t0 };
 
+// Counts on the road are running totals, so every stop says "Up to …": all that was done up to then.
 function weekRoad(t0, from) {
   const done = totals(data.days, { from }).done,
     end = Math.max(WEEK_GOAL, done),
-    marks = [{ f: WEEK_GOAL / end, fire: done >= WEEK_GOAL, label: `Campfire, ${WEEK_GOAL}` }];
+    marks = [{ f: WEEK_GOAL / end, fire: done >= WEEK_GOAL, label: `Campfire: ${WEEK_GOAL}` }];
   for (let d = addDays(t0, -1); d >= from; d = addDays(d, -1)) {
     const n = totals(data.days, { from, to: d }).done;
     if (totals(data.days, { from: d, to: d }).done)
-      marks.push({ f: n / end, label: `${fmt(d, { weekday: 'long' })}, ${n}` });
+      marks.push({ f: n / end, label: `Up to ${fmt(d, { weekday: 'long' })}: ${n}` });
   }
   return {
     to: done / end,
     marks,
-    you: `Today, ${done}`,
+    you: `Up to today: ${done}`,
     title: `${done} of ${WEEK_GOAL} this week`,
     note:
       done >= WEEK_GOAL
@@ -118,18 +119,18 @@ function monthRoad(t0, from) {
     goal = monthGoal(t0),
     end = Math.max(goal, done),
     marks = [
-      { f: goal / end, fire: done >= goal, label: `Month’s goal, ${goal}` },
+      { f: goal / end, fire: done >= goal, label: `Month’s goal: ${goal}` },
       { f: 0, label: short(from) },
     ];
   for (const w of weeks(data.days, data.start, t0))
     if (w.to >= from && w.to < t0 && w.done) {
       const n = totals(data.days, { from, to: w.to }).done;
-      if (n) marks.push({ f: n / end, fire: w.met, label: `${short(w.to)}, ${n}` });
+      if (n) marks.push({ f: n / end, fire: w.met, label: `Up to ${short(w.to)}: ${n}` });
     }
   return {
     to: done / end,
     marks,
-    you: `Today, ${done}`,
+    you: `Up to today: ${done}`,
     title: `${done} of ${goal} this month`,
     note: `The goal is ${WEEK_GOAL} a week, for the ${+monthEnd(t0).slice(8)} days of this month. A new road starts on the 1st.`,
   };
@@ -140,7 +141,7 @@ function longRoad(t0) {
     at = n => (n - base) / STRETCH,
     marks = [base, base + STAGE, base + STRETCH].map(n => ({
       f: at(n),
-      label: n ? `${placeAt(n)}, ${n}` : short(data.start),
+      label: n ? `${placeAt(n)}: ${n}` : short(data.start),
     }));
   weeks(data.days, data.start, t0).forEach((w, i) => {
     if (w.met && w.leagues > base) marks.push({ f: at(w.leagues), fire: true, label: `Week ${i + 1}` });
@@ -148,7 +149,7 @@ function longRoad(t0) {
   return {
     to: at(leagues),
     marks,
-    you: `You, ${leagues}`,
+    you: `Up to today: ${count(leagues, 'league')}`,
     title: `${count(leagues, 'league')} so far`,
     note: `1 league for each task, and 1 more if it was done by its deadline. ${placeAt((Math.floor(leagues / STAGE) + 1) * STAGE)} is ${count(STAGE - (leagues % STAGE), 'league')} away. A campfire marks a week that met its goal.`,
   };
@@ -168,7 +169,7 @@ function projectRoad(p, period, r) {
     from,
     to,
     marks: [{ f: 0, label: 'Start' }, ...(open ? [{ f: 1, label: 'All done' }] : [])],
-    you: `${all.done} done`,
+    you: `Up to today: ${all.done}`,
     title: `${now.done} done ${when}`,
     note: `${period === 'all' ? 'The solid road is everything done so far.' : `Red is ${when}, black is earlier.`} ${open ? `The dots are the ${count(open, 'task')} still open.` : 'With no one-time tasks open, this road has no end.'}`,
   };

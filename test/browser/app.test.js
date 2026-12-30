@@ -180,6 +180,28 @@ for (const [device, options] of Object.entries(DEVICES)) {
     await page.waitForFunction(n => document.querySelectorAll('.strip .on').length === n + 1, before);
     await press('.strip');
     await page.waitForSelector('h1:text("The Journey")');
+    // the marker counts everything up to today, and says so
+    const { start: first } = await api('journey');
+    const day = (n, done) => ({ day: n, project: 'inbox', done, ontime: 0, closed: done, added: 0 });
+    await page.route('**/api/journey', route =>
+      route.fulfill({
+        json: { v: 'test', start: '2020-01-01', days: [day('2020-01-01', 4), day(first, 1)] },
+      }),
+    );
+    await page.evaluate(() => localStorage.removeItem('hub-journey'));
+    await page.reload();
+    await page.waitForSelector('.road-map');
+    for (const [period, words] of [
+      ['week', 'Up to today: 1'],
+      ['month', 'Up to today: 1'],
+      ['all', 'Up to today: 5 leagues'],
+    ]) {
+      await press(`[data-a=period][data-id=${period}]`);
+      assert.equal(await page.textContent('.road-map .you text'), words, period);
+    }
+    await page.unroute('**/api/journey');
+    await page.reload();
+    await page.waitForSelector('.scroll');
     for (const period of ['month', 'all', 'week']) {
       await press(`[data-a=period][data-id=${period}]`);
       assert.equal(await page.locator('.road-map .walked').count(), 1, period);
