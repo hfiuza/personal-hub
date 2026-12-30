@@ -1,5 +1,5 @@
 // Keeps the app opening offline and shows task reminders. Your data is kept by the app itself, not here.
-const CACHE = 'hub-21',
+const CACHE = 'hub-22',
   SHELL = [
     '/',
     '/app.js',

@@ -13,6 +13,7 @@ import {
   weeks,
 } from '../journey.js';
 import { journeyArt } from '../map.js';
+import { icon } from '../pages/index.js';
 import { S, ask } from '../store.js';
 import { draw, go } from './frame.js';
 import { journeyTasks } from './journey-tasks.js';
@@ -181,7 +182,7 @@ function projectRoad(p, period, r) {
 function projectRow(p, r, on) {
   const { all, now, open, from, to } = projectLine(p, r),
     x = f => (6 + 326 * f).toFixed(1);
-  return `<button class="road-row" data-a="road" data-id="${on ? '' : p.id}" aria-pressed="${on}"><span class="t"><b>${esc(nameOf(p))}</b><small>${now.done} done, ${now.added} added</small></span><svg viewBox="0 0 346 26" aria-hidden="true"><path class="ahead" d="M6 14H332"/>${from > 0 ? `<path class="before" d="M6 14H${x(from)}"/>` : ''}${to > from ? `<path class="walked" d="M${x(from)} 14H${x(to)}"/>` : ''}<circle class="you" cx="${x(to)}" cy="14" r="6"/>${open ? '<path class="flag" d="M334 22V4L344 8 334 12"/>' : ''}</svg><small>${all.done} done in total, ${open ? `${open} open` : 'none open but repeats'}</small></button>`;
+  return `<div class="road-row ${on ? 'on' : ''}"><button class="open" data-a="go" data-id="p-${p.id}"><span class="t"><b>${esc(nameOf(p))}</b><small>${now.done} done, ${now.added} added</small></span><svg viewBox="0 0 346 26" aria-hidden="true"><path class="ahead" d="M6 14H332"/>${from > 0 ? `<path class="before" d="M6 14H${x(from)}"/>` : ''}${to > from ? `<path class="walked" d="M${x(from)} 14H${x(to)}"/>` : ''}<circle class="you" cx="${x(to)}" cy="14" r="6"/>${open ? '<path class="flag" d="M334 22V4L344 8 334 12"/>' : ''}</svg><small>${all.done} done in total, ${open ? `${open} open` : 'none open but repeats'}</small></button><button class="pick" data-a="road" data-id="${on ? '' : p.id}" aria-pressed="${on}" aria-label="Show the road of ${esc(nameOf(p))} on the map" title="Show on the map">${icon('road')}</button></div>`;
 }
 export function journeyView() {
   load();

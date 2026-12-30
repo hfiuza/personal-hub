@@ -1858,17 +1858,39 @@ aside .leaf {
   font-size: 17px;
 }
 .road-row {
-  display: block;
-  width: 100%;
+  display: flex;
+  align-items: stretch;
   border-bottom: 1px solid var(--line);
+}
+.road-row.on {
+  background: var(--side);
+}
+.road-row .open {
+  flex: 1;
+  min-width: 0;
   border-radius: 0;
   padding: 10px 6px 8px;
 }
-.road-row:hover {
+.road-row button:hover {
   background: var(--tint);
 }
-.road-row[aria-pressed='true'] {
-  background: var(--side);
+.road-row .pick {
+  flex: none;
+  width: 48px;
+  border-radius: 0;
+  display: grid;
+  place-items: center;
+  color: var(--soft);
+}
+.road-row .pick svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+}
+.road-row .pick[aria-pressed='true'] {
+  color: var(--ac);
 }
 .road-row .t {
   display: flex;
@@ -1882,7 +1904,7 @@ aside .leaf {
 .road-row .t small {
   white-space: nowrap;
 }
-.road-row svg {
+.road-row .open svg {
   display: block;
   width: 100%;
 }

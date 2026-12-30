@@ -225,8 +225,20 @@ for (const [device, options] of Object.entries(DEVICES)) {
     await page.waitForTimeout(500);
     assert.equal(await rows.filter({ hasText: `Due ${device}` }).count(), 1);
     assert.equal(await page.locator('.scroll .done', { hasText: `Step ${device}` }).count(), 1);
+    // a project's row opens its page, and the button beside it shows its road
+    await ops({ op: 'task.save', task: `h-${device}`, set: { title: 'Paint', project_id: 'p1' } });
+    await page.reload();
+    const opener = '.road-row [data-a=go][data-id=p-p1]';
+    await page.waitForSelector('.road-row', { state: 'attached' });
+    await page.evaluate(() => document.querySelectorAll('details').forEach(d => (d.open = true)));
+    await press('.road-row [data-a=road][data-id=p1]');
+    assert.match(await page.textContent('.scope'), /House/);
+    await press(opener);
+    await page.waitForSelector('h1:text("House")');
+    await page.goBack();
+    await page.waitForSelector('h1:text("The Journey")');
     await page.evaluate(() => (location.hash = 'p-p1'));
-    await press('#view [data-a=road]');
+    await press('#view .tools [data-a=road]');
     assert.match(await page.textContent('.scope'), /House/);
     await press('.scope button');
     assert.match(await page.textContent('.scope'), /All projects/);
