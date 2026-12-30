@@ -11,6 +11,7 @@ A private home for tasks, projects and Google Calendar. One person, one login, n
 - **Todoist import**, safe to repeat
 - **Works offline**, installs on Android and desktop, sends task reminders
 - **Private connector (MCP)** so Claude can read and edit the hub once its owner approves it
+- **The Journey:** finished tasks move you along a road, by week, month and project
 - **An overview drawn as an old map**, with a road through what is due
 
 ## Set it up

@@ -56,7 +56,6 @@ async function cleanUp(env) {
       ['sessions', 'expires_at', now],
       ['op_log', 'at', now - 14 * DAY],
       ['conflicts', 'at', now - 60 * DAY],
-      ['completions', 'at', now - 730 * DAY],
     ].map(([table, column, before]) => env.DB.prepare(`DELETE FROM ${table} WHERE ${column}<?`).bind(before)),
   );
 }

@@ -41,6 +41,26 @@ const ART = {
 };
 export const scene = kind =>
   `<svg class="scene" viewBox="-14 -62 150 86" aria-hidden="true">${ART[kind] || ART.star}</svg>`;
+/** The land around the Journey's road, for a drawing of 358 by 520. The road runs where nothing is drawn. */
+export const journeyArt =
+  '<g class="frame"><rect x="1" y="1" width="356" height="518"/><rect x="6" y="6" width="346" height="508" stroke-width=".7"/></g><path class="sea" d="M7 420C30 415 52 428 66 446S92 490 84 513H7z"/>' +
+  at(14, 474, ship, 0.8) +
+  at(16, 76, peak) +
+  at(50, 84, peak, 0.85) +
+  at(16, 296, house) +
+  at(40, 312, house, 0.9) +
+  at(272, 88, tower) +
+  [
+    [292, 292, 0.9],
+    [322, 300, 0.9],
+    [306, 316, 1],
+    [300, 476, 0.9],
+    [328, 484, 1],
+    [272, 490, 0.8],
+    [330, 190, 0.8],
+  ]
+    .map(([x, y, s]) => at(x, y, tree, s))
+    .join('');
 const compass =
   '<circle r="34" fill="none" stroke-width="1"/><circle r="29" fill="none" stroke-width=".6"/><path d="M0-50L8 0 0 50-8 0z" class="solid"/><path d="M-50 0L0-8 50 0 0 8z"/><path d="M22-22L5-5M22 22L5 5M-22 22L-5 5M-22-22L-5-5" stroke-width="1"/>';
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);

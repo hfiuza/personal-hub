@@ -1747,3 +1747,195 @@ aside .leaf {
 .over text {
   stroke: var(--sea);
 }
+/* the Journey */
+.journey {
+  display: grid;
+  gap: 28px;
+  max-width: 900px;
+}
+@media (min-width: 1100px) {
+  .journey {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: 48px;
+  }
+}
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  background: var(--tint);
+  border-radius: 4px;
+  padding: 4px;
+}
+.seg button {
+  text-align: center;
+  font-weight: 500;
+  min-height: 44px;
+  padding: 0 4px;
+}
+.seg [aria-pressed='true'] {
+  background: var(--fill);
+  color: var(--on);
+}
+.scope {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 10px;
+  color: var(--soft);
+}
+.scope button {
+  color: var(--ac);
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.journey h2 {
+  font-size: 30px;
+}
+.journey .grp h2 {
+  font-size: 26px;
+}
+.road-map {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 8px 0;
+}
+.road-map,
+.road-row svg {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: var(--art);
+}
+.road-map text {
+  fill: var(--ink);
+  stroke: var(--bg);
+  stroke-width: 5px;
+  paint-order: stroke;
+  font:
+    400 16px Alegreya,
+    serif;
+}
+.ahead,
+.before,
+.walked {
+  fill: none;
+}
+.ahead {
+  stroke: var(--soft);
+  stroke-width: 2.6;
+  stroke-dasharray: 0.5 8;
+}
+.before {
+  stroke-width: 3;
+}
+.walked {
+  stroke: var(--ac);
+  stroke-width: 5;
+}
+.road-map .stop {
+  fill: var(--ink);
+  stroke: var(--bg);
+}
+.road-map .flame {
+  fill: light-dark(#e2a066, #c9803f);
+}
+.you {
+  fill: var(--bg);
+  stroke: var(--ac);
+  stroke-width: 2.4;
+}
+.you .dot {
+  fill: var(--ac);
+}
+.road-map .you text {
+  fill: var(--ac);
+  font-weight: 700;
+  font-size: 17px;
+}
+.road-row {
+  display: block;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 10px 6px 8px;
+}
+.road-row:hover {
+  background: var(--tint);
+}
+.road-row[aria-pressed='true'] {
+  background: var(--side);
+}
+.road-row .t {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.road-row b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.road-row .t small {
+  white-space: nowrap;
+}
+.road-row svg {
+  display: block;
+  width: 100%;
+}
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  width: 100%;
+  max-width: 560px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 14px;
+  min-height: 48px;
+  margin: -8px 0 24px;
+  justify-content: flex-start;
+}
+.strip:hover {
+  background: var(--tint);
+}
+.strip small {
+  margin-left: auto;
+}
+.feet {
+  display: flex;
+  gap: 5px;
+}
+.feet i {
+  width: 8px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid var(--soft);
+  rotate: 14deg;
+}
+.feet i:nth-child(even) {
+  rotate: -14deg;
+  translate: 0 -4px;
+}
+.feet .on {
+  background: var(--ac);
+  border-color: var(--ac);
+}
+@media (max-width: 560px) {
+  .strip {
+    flex-wrap: nowrap;
+    gap: 9px;
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+  .feet {
+    gap: 3px;
+  }
+  .feet i {
+    width: 7px;
+  }
+}

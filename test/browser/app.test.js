@@ -168,6 +168,29 @@ for (const [device, options] of Object.entries(DEVICES)) {
       await saved(s => /^Dark one\n\n!\[bag\.png\]/.test(s.tasks.find(x => x.id === `pic-${device}`).notes)),
     );
   });
+  test(`${device}: finishing a task moves the Journey`, async t => {
+    const { page, press } = await open(t, 'today');
+    const steps = () => page.locator('.strip .on').count();
+    await page.waitForSelector('.strip');
+    const before = await steps();
+    await page.fill('#q', `Step ${device}`);
+    await press(ADD);
+    const made = await task(`Step ${device}`);
+    await press(`#view [data-row="${made.id}"] .st`);
+    await page.waitForFunction(n => document.querySelectorAll('.strip .on').length === n + 1, before);
+    await press('.strip');
+    await page.waitForSelector('h1:text("The Journey")');
+    for (const period of ['month', 'all', 'week']) {
+      await press(`[data-a=period][data-id=${period}]`);
+      assert.equal(await page.locator('.road-map .walked').count(), 1, period);
+      assert.ok(!/NaN|undefined/.test(await page.innerHTML('#view')), period);
+    }
+    await page.evaluate(() => (location.hash = 'p-p1'));
+    await press('#view [data-a=road]');
+    assert.match(await page.textContent('.scope'), /House/);
+    await press('.scope button');
+    assert.match(await page.textContent('.scope'), /All projects/);
+  });
   test(`${device}: works offline and sends later`, async t => {
     const { context, page, press } = await open(t, 'today');
     await page.evaluate(() => navigator.serviceWorker.ready);

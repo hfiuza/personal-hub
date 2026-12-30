@@ -35,6 +35,12 @@ const STEPS = [
     `UPDATE tasks SET due_date=deadline WHERE due_date<>'' AND due_date<>deadline AND status NOT IN ('done','canceled')`,
     `UPDATE kv SET value=CAST(value AS INTEGER)+1 WHERE key='v'`,
   ],
+  [
+    // the Journey starts on the day this step runs; from here on, completions say if the task repeats
+    `ALTER TABLE completions ADD COLUMN repeated INTEGER NOT NULL DEFAULT 0`,
+    `UPDATE completions SET repeated=1 WHERE task_id IN (SELECT id FROM tasks WHERE repeat<>'')`,
+    `INSERT OR IGNORE INTO kv VALUES('journey_start', CAST(strftime('%s','now') AS INTEGER)*1000)`,
+  ],
 ];
 let ready = false;
 export async function migrate(env) {

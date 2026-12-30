@@ -7,7 +7,7 @@
 | `initiatives` | `color` 0 means "none chosen": the app gives it the next free colour |
 | `projects` | `key` is the prefix of task IDs. `kind`: `tasks`, or `knowledge` for notes kept out of task lists |
 | `tasks` | `num` + project key = the ID (`HOME-12`). `parent_id` makes a subtask |
-| `completions` | One row each time a repeating task is done |
+| `completions` | One row each time a task is completed. `repeated` marks repeating tasks: the Journey counts those here, and all others by `done_at`. Kept for good |
 | `comments` | On tasks |
 | `pages` | `body` is Markdown, `props` are named fields, `rev` counts edits |
 | `page_versions` | Earlier texts, the latest 40 per page. One is kept at most every 10 minutes, but always when someone else (another device, or Claude) wrote the text being replaced |
@@ -29,6 +29,11 @@
 - Deleting sets `deleted_at`, so it can be undone. Deleting an initiative leaves its projects without one.
 - `sort` is a decimal. Dragging puts an item halfway between its neighbours, or renumbers the list if there is no room.
 - Dates are `YYYY-MM-DD` in the owner's time zone; moments are milliseconds.
+
+## The Journey
+- 1 league for each task done, 1 more if it was done by its deadline. Creating and skipping earn nothing, and nothing is ever taken away for a missed week.
+- It counts from the day in `kv.journey_start`, set when its database step ran. Deleted tasks and knowledge projects don't count, so archive a finished project instead of deleting it.
+- The week starts on Sunday with a goal of 10; the month on the 1st with 10 a week for its days. The numbers are at the top of `public/journey.js`.
 
 ## Limits
 5 ops per request from the app, 8 tasks per call from Claude (4 when turning tasks into pages). D1's free plan allows 5 million rows read and 100,000 written a day; past that it stops until the next day, it doesn't charge.

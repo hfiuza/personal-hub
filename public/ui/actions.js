@@ -6,6 +6,7 @@ import { S, send } from '../store.js';
 import { $, wide } from './dom.js';
 import { eventActions, eventForms } from './event-panel.js';
 import { draw, go } from './frame.js';
+import { journeyActions } from './journey.js';
 import { today } from './lookup.js';
 import { openMenu } from './menu.js';
 import { settingsActions, settingsForms } from './settings.js';
@@ -53,6 +54,7 @@ export const actions = {
   ...structureActions,
   ...eventActions,
   ...settingsActions,
+  ...journeyActions,
   ...PG.actions,
 };
 

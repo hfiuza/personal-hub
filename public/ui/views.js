@@ -4,6 +4,7 @@ import { map, scene } from '../map.js';
 import * as PG from '../pages/index.js';
 import { S } from '../store.js';
 import { wide } from './dom.js';
+import { hasRoad, journeyStrip, journeyView } from './journey.js';
 import { colour, kindOf } from './look.js';
 import {
   branches,
@@ -31,6 +32,7 @@ import { taskView } from './task-view.js';
 import { initiativeNode, isShut, projectNode } from './tree.js';
 
 const mainViews = {
+  journey: () => journeyView(),
   today() {
     const t0 = today(),
       late = dated(d => d < t0),
@@ -39,7 +41,7 @@ const mainViews = {
         .filter(t => t.status === 'doing' && isWork(t) && !late.includes(t) && !now.includes(t))
         .sort(order),
       ev = eventsOn(t0);
-    return `<div class="head"><h1>Today</h1><p class="when0">${fmt(t0, { weekday: 'long', day: 'numeric', month: 'long' })}</p>${scene('home')}</div><div class="two"><div>${section('Due today', list(now, { day: t0 }, late.length ? 'Nothing else is due today.' : 'All clear for today.'), { n: now.length })}${late.length ? section('Overdue', list(late), { n: late.length, cls: 'lateg' }) : ''}${doing.length ? section('In progress', list(doing), { n: doing.length }) : ''}</div><div>${section('Events', `<div class="list">${ev.map(evRow).join('') || `<p class="empty">${S.calendars.length ? 'No events today.' : 'Connect Google Calendar in Settings to see events here.'}</p>`}</div>`)}</div></div>`;
+    return `<div class="head"><h1>Today</h1><p class="when0">${fmt(t0, { weekday: 'long', day: 'numeric', month: 'long' })}</p>${scene('home')}</div>${journeyStrip()}<div class="two"><div>${section('Due today', list(now, { day: t0 }, late.length ? 'Nothing else is due today.' : 'All clear for today.'), { n: now.length })}${late.length ? section('Overdue', list(late), { n: late.length, cls: 'lateg' }) : ''}${doing.length ? section('In progress', list(doing), { n: doing.length }) : ''}</div><div>${section('Events', `<div class="list">${ev.map(evRow).join('') || `<p class="empty">${S.calendars.length ? 'No events today.' : 'Connect Google Calendar in Settings to see events here.'}</p>`}</div>`)}</div></div>`;
   },
   upcoming() {
     const t0 = today(),
@@ -117,7 +119,7 @@ export function projectView(id) {
   const a = S.tasks.filter(t => t.project_id === id),
     i = home(p),
     sib = i ? live().filter(x => x.initiative_id === i.id && x.id !== id) : [];
-  const head = `${trail(i)}<div class="head"><h1>${esc(nameOf(p))}</h1><div class="tools">${p.kind === 'knowledge' && a.some(isOpen) ? `<button class="btn main" data-a="topages" data-id="${id}">Turn into pages</button>` : ''}<button class="btn" data-a="editproject" data-id="${id}">Edit project</button></div></div>${about(p)}`;
+  const head = `${trail(i)}<div class="head"><h1>${esc(nameOf(p))}</h1><div class="tools">${p.kind === 'knowledge' && a.some(isOpen) ? `<button class="btn main" data-a="topages" data-id="${id}">Turn into pages</button>` : ''}${hasRoad(p) ? `<button class="btn" data-a="road" data-id="${id}">See its road</button>` : ''}<button class="btn" data-a="editproject" data-id="${id}">Edit project</button></div></div>${about(p)}`;
   const g = Map.groupBy(
     a.filter(isOpen).sort((x, y) => x.sort - y.sort),
     t => t.section,

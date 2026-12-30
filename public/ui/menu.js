@@ -54,6 +54,7 @@ function fillMenu() {
       ['upcoming', 'Upcoming', 'G U'],
       ['tree', 'Overview', 'G O'],
       ['calendar', 'Calendar', 'G C'],
+      ['journey', 'Journey', 'G J'],
       ['settings', 'Settings', 'G S'],
     ].map(([id, n, k]) => [`Go to ${n}`, () => go(id), k]),
     ['Sync Google Calendar', () => eventActions.sync()],
@@ -154,7 +155,7 @@ export const help = () =>
       ['D', 'Due today'],
       ['Delete', 'Delete'],
       ['B', 'Board or list'],
-      ['G then T, U, O, C, S', 'Go to Today, Upcoming, Overview, Calendar, Settings'],
+      ['G then T, U, O, C, J, S', 'Go to Today, Upcoming, Overview, Calendar, Journey, Settings'],
       ['Ctrl Z', 'Undo, while the message shows'],
     ]
       .map(([k, d]) => `<p style="padding:8px 0"><kbd>${k}</kbd> ${d}</p>`)

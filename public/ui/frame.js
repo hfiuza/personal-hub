@@ -32,7 +32,7 @@ export function draw() {
   const top = $('side').scrollTop;
   SB.width();
   $('side').innerHTML =
-    `<div class="sh"><button class="find" data-a="menu">${PG.icon('search')}<span>Search</span><kbd>Ctrl K</kbd></button><button class="fold" data-a="hideside" aria-label="Hide sidebar" title="Hide sidebar (Ctrl \\)">${PG.icon('panel')}</button></div><div class="nav">${NAV.map(([id, l, c, ic]) => `<button data-a="go" data-id="${id}" ${cur(id)}>${PG.icon(ic)}<span>${l}</span><small>${c || ''}</small></button>`).join('')}</div><div class="map">${branches()
+    `<div class="sh"><button class="find" data-a="menu">${PG.icon('search')}<span>Search</span><kbd>Ctrl K</kbd></button><button class="fold" data-a="hideside" aria-label="Hide sidebar" title="Hide sidebar (Ctrl \\)">${PG.icon('panel')}</button></div><div class="nav">${NAV.map(([id, l, c, ic]) => `<button data-a="go" data-id="${id}" ${cur(id)}>${PG.icon(ic)}<span>${l}</span><small>${c || ''}</small></button>`).join('')}<button data-a="go" data-id="journey" ${cur('journey')}>${PG.icon('road')}<span>Journey</span></button></div><div class="map">${branches()
       .map(([i, ps]) => initiativeNode(i, ps, 's'))
       .join(
         '',

@@ -18,4 +18,5 @@ What was chosen and why. Add a line when something is settled; change it if it i
 | Initiatives → projects → tasks and pages | Replaced themes as the way to organise |
 | Todoist and Notion were imported once | The hub replaced them; nothing stays in sync |
 | Documentation in the repo, not GitHub's Wiki tab | It changes in the same commit as the code |
+| Progress is a road, with a weekly goal instead of daily streaks | It should encourage. A bad day or week costs nothing, and adding tasks earns nothing |
 | News, sharing from the phone, message inboxes | Later: see [BACKLOG.md](BACKLOG.md) |

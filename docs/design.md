@@ -17,7 +17,7 @@ An old fantasy map: initiatives are lands, projects are places, and a dotted red
 - **App icon:** mountains, the road and a shore. If it changes, use new file names, or installed phones won't notice.
 
 ## Screens
-- **Today** (due, overdue, in progress, events), **Upcoming** (next 7 days), **Overview** (map, then the whole tree), **Calendar**.
+- **Today** (due, overdue, in progress, events), **Upcoming** (next 7 days), **Overview** (map, then the whole tree), **Calendar**, **Journey** (finished tasks as a road: week, month or since the start, for everything or one project). On phones the Journey opens from its line on Today, not from the bar.
 - The sidebar always shows the tree on wide screens. With a mouse it can be resized, hidden, and its items dragged.
 - Under 900 px wide: the sidebar becomes a drawer, with a bar at the bottom. The map starts hidden there and is swiped sideways.
 - Initiatives, projects and pages can also be reordered with Alt + up or down. Anything can be moved from its own edit window.

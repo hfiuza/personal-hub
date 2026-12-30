@@ -24,4 +24,5 @@ export const ui = {
   limits: {}, // how many tasks a long list shows, by list
   notion: null, // the Notion import in progress
   calendarError: '',
+  journey: { period: 'week', project: '' }, // which road the Journey shows
 };

@@ -18,6 +18,7 @@ The Claude connector uses the same `applyOps`. **Every change goes through ops**
 | `store.js` | Local copy, queue, sending, page texts |
 | `local-changes.js` | What each op does to the local copy, one function per op |
 | `core.js` | Shared with the server: dates, repeats, quick add, `syncDates`, `moveOn` |
+| `journey.js`, `ui/journey.js` | The Journey: its rules (goal, places, weeks), and its page and the line on Today |
 | `md.js` | Page text (Markdown) to editable blocks and back |
 | `ui/frame.js` | `draw()`, the frame around each screen, moving between addresses |
 | `ui/views.js`, `ui/settings.js`, `ui/task-view.js`, `ui/tree.js`, `ui/pieces.js` | The screens and the pieces they share |
@@ -35,14 +36,14 @@ The Claude connector uses the same `applyOps`. **Every change goes through ops**
 
 `draw()` rebuilds the sidebar and the view as text. Buttons carry `data-a="name"`, which calls `actions.name(dataset)`. Screen preferences (open branches, sidebar width, map shown) are in `localStorage` under `hub-prefs`, per device.
 
-Addresses: `#today`, `#upcoming`, `#tree` (Overview), `#calendar`, `#settings`, `#p-ID` project, `#i-ID` initiative, `#n-ID` page, `#task-ID` (a task, by its lasting id or its number, as in `#task-HOME-12`), `#new`.
+Addresses: `#today`, `#upcoming`, `#tree` (Overview), `#calendar`, `#journey`, `#settings`, `#p-ID` project, `#i-ID` initiative, `#n-ID` page, `#task-ID` (a task, by its lasting id or its number, as in `#task-HOME-12`), `#new`.
 
 ## Server: `src/`
 | File | Job |
 |---|---|
 | `index.js` | Sends each request to the right place; the clock job |
 | `api.js` | The app's API, as a table of routes |
-| `state.js` | What the app loads |
+| `state.js`, `journey.js` | What the app loads; the totals behind the Journey |
 | `ops/` | Every change to data. `index.js` applies them, `fields.js` checks values, the rest is by subject |
 | `mcp/` | The tools Claude sees. `schema.js` describes them, `lookup.js` finds things by name, the rest is by subject |
 | `calendar/` | Two-way Google Calendar sync: `push.js` sends, `pull.js` fetches, `index.js` runs both |
@@ -56,6 +57,6 @@ Addresses: `#today`, `#upcoming`, `#tree` (Overview), `#calendar`, `#settings`, 
 The clock job runs every minute: reminders, calendar, backup, clean-up.
 
 ## Tests: `test/`
-`npm run check` runs the linter, the format check and these tests: `core` (dates, repeats, quick add), `local-changes` (the app's copy), `hub` (the real Worker against pretend Google and Todoist in `mock.js`), `pages` (text and Notion import), `shell` (the offline file list) and `secrets` (no keys or exports in the repo). They run one file at a time.
+`npm run check` runs the linter, the format check and these tests: `core` (dates, repeats, quick add), `local-changes` (the app's copy), `journey` (weeks, goals, places), `hub` (the real Worker against pretend Google and Todoist in `mock.js`), `pages` (text and Notion import), `shell` (the offline file list) and `secrets` (no keys or exports in the repo). They run one file at a time.
 
 `npm run test:browser` uses the app in Chrome, at phone width and wide: adding, completing, skipping, the calendar and working offline. GitHub runs both on every push.

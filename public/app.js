@@ -196,7 +196,7 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || $('panel').open || !S) return;
   if (g > Date.now() - 1200) {
     g = 0;
-    const to = { t: 'today', u: 'upcoming', o: 'tree', c: 'calendar', s: 'settings' }[k];
+    const to = { t: 'today', u: 'upcoming', o: 'tree', c: 'calendar', j: 'journey', s: 'settings' }[k];
     if (to) {
       e.preventDefault();
       return go(to);

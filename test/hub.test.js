@@ -149,6 +149,40 @@ test('a repeated request changes nothing twice', async () => {
   await post('ops', { ops: [o] });
   assert.equal((await state()).tasks.find(t => t.id === 'r1').due_date, '2099-01-02');
 });
+test('the Journey counts what was done and added, once each', async () => {
+  const totals = async () => {
+    const { days } = await (await req('/api/journey')).json(),
+      sum = { done: 0, ontime: 0, closed: 0, added: 0 };
+    for (const d of days) if (d.project === 'jr') for (const k in sum) sum[k] += d[k];
+    return Object.values(sum);
+  };
+  await ops(
+    { op: 'project.save', project: 'jr', set: { name: 'Road' } },
+    { op: 'task.save', task: 'jr1', set: { title: 'Once', project_id: 'jr', deadline: '2099-01-01' } },
+    { op: 'task.save', task: 'jr2', set: { title: 'Late', project_id: 'jr', deadline: '2020-01-01' } },
+    {
+      op: 'task.save',
+      task: 'jr3',
+      set: { title: 'Daily', project_id: 'jr', due_date: '2099-01-01', repeat: { f: 'd', n: 1 } },
+    },
+  );
+  assert.deepEqual(await totals(), [0, 0, 0, 3]);
+  await ops({ op: 'task.complete', task: 'jr1' }, { op: 'task.complete', task: 'jr2' });
+  assert.deepEqual(await totals(), [2, 1, 2, 3]);
+  // each time a repeating task is done counts, skipping doesn't, and undoing takes it back
+  await ops({ op: 'task.complete', task: 'jr3' }, { op: 'task.skip', task: 'jr3' });
+  assert.deepEqual(await totals(), [3, 2, 2, 3]);
+  const again = id();
+  await post('ops', { ops: [{ id: again, op: 'task.complete', task: 'jr3' }] });
+  await ops({ op: 'task.uncomplete', task: 'jr3', completion: again, set: {} });
+  assert.deepEqual(await totals(), [3, 2, 2, 3]);
+  // reopening and finishing again is still one task
+  await ops({ op: 'task.save', task: 'jr1', set: { status: 'todo' } }, { op: 'task.complete', task: 'jr1' });
+  assert.deepEqual(await totals(), [3, 2, 2, 3]);
+  await ops({ op: 'project.save', project: 'jr', set: { kind: 'knowledge' } });
+  assert.deepEqual(await totals(), [0, 0, 0, 0]);
+  await ops({ op: 'project.delete', project: 'jr' });
+});
 test('Todoist import is complete and safe to run again', async () => {
   const go = async () => {
     let r = await (await post('import', { restart: true })).json();

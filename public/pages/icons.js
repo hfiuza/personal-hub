@@ -16,6 +16,7 @@ export const IC = {
   money: 'M3 7h18v11H3zM3 11h18M7 15h4',
   page: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5',
   today: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
+  road: 'M6 21c0-5 12-5 12-10S6 8 6 3M18 3v6M18 3l4 2-4 2',
   next: 'M4 12h14M13 6l6 6-6 6',
   tree: 'M5 4v14h5M5 10h5M13 7h6v6h-6zM13 15h6v6h-6z',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',

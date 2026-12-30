@@ -9,6 +9,7 @@ import { backup, backupInfo, TABLES, withoutKeys } from './drive/backup.js';
 import { disconnectDrive } from './drive/client.js';
 import { serve, upload } from './drive/files.js';
 import { json } from './http.js';
+import { journey } from './journey.js';
 import { applyOps } from './ops/index.js';
 import { publicKey, recent, send, subscribe, unsubscribe } from './push.js';
 import { comments, doneTasks, pageBodies, pageVersion, pageVersions, state } from './state.js';
@@ -56,6 +57,7 @@ const GET = {
   bodies: ({ env, query }) => pageBodies(env, +query.get('at') || 0, query.get('id') || ''),
   versions: ({ env, query }) => pageVersions(env, query.get('page')),
   version: ({ env, query }) => pageVersion(env, query.get('id')),
+  journey: ({ env }) => journey(env),
   'push/due': ({ env }) => recent(env),
   export: ({ env }) => exportAll(env),
 };

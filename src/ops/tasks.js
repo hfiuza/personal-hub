@@ -96,7 +96,13 @@ export const taskOps = {
       : { status: 'done', done_at: now, remind_at: 0, updated_at: now };
     // One transaction: a repeating task can't jump two dates on a retry.
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO completions VALUES(?,?,?,?)').bind(op.id, t.id, t.due_date, now),
+      insert(env, 'completions', {
+        id: op.id,
+        task_id: t.id,
+        due_date: t.due_date,
+        at: now,
+        repeated: t.repeat ? 1 : 0,
+      }),
       update(env, 'tasks', t.id, f),
     ]);
   },
